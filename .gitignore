@@ -9,3 +9,6 @@ dist/
 # Generated synthetic data is reproducible from a seed, so it is not committed.
 data/generated/
 .DS_Store
+
+# A stopped daily run leaves this note for the owner; it is never committed.
+STUCK.md
