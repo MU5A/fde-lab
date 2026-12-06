@@ -6,6 +6,7 @@ Environment:
   OIDC_JWKS_URL  where to fetch signing keys (default: derived from the issuer)
   DATABASE_URL   Postgres connection as the fde_app role. Unset means the in-memory store, and
                  /search and /ask are only served when this is set.
+  APPROVALS_DB   SQLite file for the approval workflow. Unset means /approvals is not served.
   HOST, PORT     bind address (default: 127.0.0.1:8000)
 """
 
@@ -36,11 +37,32 @@ def guarded_model(seed: int, model=None):
     return PiiProxy(model or extractive_model, roster)
 
 
+def approval_service(path: str, seed: int):
+    """The approval workflow, with request facts looked up from the generated dataset.
+
+    Simulated: at a customer the lookup reads the claims platform, not a generator.
+    """
+    import tempfile
+    from pathlib import Path
+
+    from ..approval.model import lookup_from_dataset
+    from ..approval.store import ApprovalStore
+    from ..approval.workflow import ApprovalService
+    from ..datagen import generate_all
+
+    with tempfile.TemporaryDirectory() as tmp:
+        lookup = lookup_from_dataset(generate_all(seed, Path(tmp)))
+    return ApprovalService(ApprovalStore(path), lookup.get)
+
+
 def build_app():
     issuer = os.environ.get("OIDC_ISSUER", "http://localhost:8080/realms/acme")
     audience = os.environ.get("OIDC_AUDIENCE", "fde-lab-api")
     jwks_url = os.environ.get("OIDC_JWKS_URL", f"{issuer}/protocol/openid-connect/certs")
     verifier = TokenVerifier(issuer, audience, jwks_key_resolver(jwks_url))
+    seed = int(os.environ.get("SEED", "42"))
+    approvals_db = os.environ.get("APPROVALS_DB")
+    approvals = approval_service(approvals_db, seed) if approvals_db else None
     database_url = os.environ.get("DATABASE_URL")
     if database_url:
         from ..db.session import make_pool
@@ -48,10 +70,11 @@ def build_app():
         from ..retrieval.assistant import Assistant
         from ..retrieval.pg import PgRetriever
 
-        model = guarded_model(int(os.environ.get("SEED", "42")))
+        model = guarded_model(seed)
         pool = make_pool(database_url)
-        return create_app(verifier, PgStore(pool), Assistant(PgRetriever(pool), model))
-    return create_app(verifier, Store.generate(int(os.environ.get("SEED", "42"))))
+        assistant = Assistant(PgRetriever(pool), model)
+        return create_app(verifier, PgStore(pool), assistant, approvals)
+    return create_app(verifier, Store.generate(seed), approvals=approvals)
 
 
 def main() -> None:

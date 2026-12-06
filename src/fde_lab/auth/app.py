@@ -1,8 +1,9 @@
 """The auth bridge API.
 
 Status codes: 401 when the token cannot be trusted, 403 when the caller lacks the role for an
-endpoint, 404 for an id that does not exist or that the caller may not see, and 503 when the
-identity provider's keys cannot be fetched.
+endpoint, 404 for an id that does not exist or that the caller may not see, 409 when an approval
+case is not in a state the decision applies to, and 503 when the identity provider's keys cannot
+be fetched.
 
 A resource the caller may not read is reported exactly like one that does not exist, so a
 caller cannot probe which ids are real. Day 2 returned 403 for these and said so as a known
@@ -16,12 +17,13 @@ import logging
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import Literal, Protocol
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
+from ..approval.workflow import ApprovalService, NotAllowed, NotFound, WorkflowError
 from ..datagen import generate_all
 from ..datagen.acl import can_read, can_read_request
 from ..pii.proxy import PiiBlocked
@@ -90,8 +92,21 @@ class SearchRequest(AskRequest):
     k: int = Field(5, ge=1, le=10)
 
 
+class DecisionRequest(BaseModel):
+    """A person's decision. Who decided comes from the token, so the body may not say."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    decision: Literal["approve", "reject", "request_info"]
+    digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+    note: str | None = Field(None, max_length=500)
+
+
 def create_app(
-    verifier: TokenVerifier, store: DataStore, assistant: Assistant | None = None
+    verifier: TokenVerifier,
+    store: DataStore,
+    assistant: Assistant | None = None,
+    approvals: ApprovalService | None = None,
 ) -> FastAPI:
     app = FastAPI(title="fde-lab auth bridge")
     bearer = HTTPBearer(auto_error=False)
@@ -190,5 +205,40 @@ def create_app(
                     for s in answer.sources
                 ],
             }
+
+    if approvals is not None:
+
+        def refused(exc: WorkflowError) -> HTTPException:
+            if isinstance(exc, NotAllowed):
+                return HTTPException(403, exc.code)
+            if isinstance(exc, NotFound):
+                return HTTPException(404, "not_found")
+            return HTTPException(409, exc.code)
+
+        @app.get("/approvals")
+        def approval_queue(user: Identity = Depends(current_user)) -> list[dict]:
+            try:
+                return [case.public() for case in approvals.queue(user)]
+            except WorkflowError as exc:
+                raise refused(exc) from exc
+
+        @app.get("/approvals/{request_id}")
+        def approval_case(request_id: str, user: Identity = Depends(current_user)) -> dict:
+            try:
+                return approvals.get(user, request_id).public()
+            except WorkflowError as exc:
+                raise refused(exc) from exc
+
+        @app.post("/approvals/{request_id}/decision")
+        def decide(
+            request_id: str, body: DecisionRequest, user: Identity = Depends(current_user)
+        ) -> dict:
+            try:
+                case = approvals.decide(user, request_id, body.decision, body.digest, body.note)
+            except WorkflowError as exc:
+                raise refused(exc) from exc
+            # The note may hold clinical text, so it is stored with the decision and never logged.
+            log.info("decision recorded: %s %s", request_id, body.decision)
+            return case.public()
 
     return app
