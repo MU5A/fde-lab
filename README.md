@@ -34,7 +34,7 @@ other, which separate demos cannot.
 | 2 | Oct 17 | OIDC auth bridge | **Done** |
 | 3 | Oct 18 | Tenant isolation with row-level security | **Done** |
 | 4 | Oct 19 | Permission-filtered retrieval | **Done** |
-| 5 | Oct 20 | PII guardrail proxy | Planned |
+| 5 | Oct 20 | PII guardrail proxy | **Done** |
 | 6 | Oct 21 | Human-approval workflow | Planned |
 | 7 | Oct 22 | Document extraction from noisy scans | Planned |
 | 8 | Oct 23 | ETL into a hybrid store | Planned |
