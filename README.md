@@ -172,6 +172,35 @@ No route is a denial. The system routes, and clinicians decide.
 | Scores do not depend on documents the caller cannot see | `test_scores_do_not_depend_on_documents_the_caller_cannot_see` |
 | The evaluation's own ranking and tie rules | `test_evaluate.py` |
 
+## Day 5: what exists
+
+- [`docs/pii-guard.md`](docs/pii-guard.md): the proxy, the traps, what was measured on synthetic
+  data, what I changed after seeing results, and what it does not do.
+- A proxy with the shape of a model that replaces names, member ids, SSNs, phones and emails with
+  typed placeholders before any model call, and restores them in the answer, except SSNs.
+- A blunter residue check of the masked text. Anything identifier-shaped left refuses the call:
+  `/ask` returns a fixed 500 and the model is never called. It caught a detector bug on its first
+  run.
+- Measured on synthetic data: all 1,500 names, 1,500 member ids, 1,500 phones and 146 SSNs in the
+  generated notes masked, and nothing masked in the 66 non-clinical documents. That corpus is a
+  closed world, so 35 hand-written hostile variants say more: 23 masked, 5 blocked, 7 leaked. Every
+  leak is a partial identifier, such as a surname alone or the last four of an SSN.
+- 120 new tests that need nothing but Python, 376 in the default run. 31 deliberate breakages,
+  every one caught. Three survived at first and led to a fix and new tests.
+
+### What the tests prove
+
+| Property | Test |
+|---|---|
+| The model never sees an identifier from any generated note, and the reviewer gets the real values back | `test_every_generated_note_is_masked_completely`, `TestProxy`, `test_the_reviewer_gets_real_values...` |
+| A placeholder typed by a caller never comes back as a real value | `TestPlantedPlaceholders` |
+| Invented, mangled and SSN placeholders are never restored | `TestRestore` |
+| One call's values never reach another call, including 40 threads at once | `test_one_call_cannot...`, `test_concurrent_calls_keep_their_own_values` |
+| Identifier-shaped leftovers block the call, and errors and logs carry kinds, never values | `TestResidue`, `test_an_identifier_the_masker_misses_fails_closed...` |
+| Codes, ids, amounts and dates the model needs survive | `test_what_the_model_needs_is_neither_masked_nor_blocked` |
+| Every hostile variant ends as recorded, known leaks included | `test_every_hostile_case_ends_as_recorded` |
+| The server puts every model call behind the proxy | `test_the_server_puts_every_model_call_behind_the_proxy` |
+
 ## Run it
 
 Requires Python 3.11 or newer. The integration and database tests also need Docker.
@@ -185,6 +214,7 @@ python -m fde_lab.datagen --seed 42 --out data/generated --print-digest
 docker compose -f infra/compose.yaml up -d --wait
 python -m fde_lab.db
 python -m fde_lab.retrieval.evaluate
+python -m fde_lab.pii.evaluate
 REQUIRE_KEYCLOAK=1 pytest -m integration -q
 REQUIRE_POSTGRES=1 pytest -m db -q
 DATABASE_URL=postgresql://fde_app:synthetic-app@localhost:5432/fdelab python -m fde_lab.auth
@@ -194,16 +224,18 @@ DATABASE_URL=postgresql://fde_app:synthetic-app@localhost:5432/fdelab python -m 
 
 ```
 docs/                    discovery, architecture, synthetic data, auth bridge, tenant isolation,
-                         retrieval
+                         retrieval, PII guard
 src/fde_lab/datagen/     generator, routing rules, access-control oracle
 src/fde_lab/auth/        token verification, role resolution, API, Keycloak realm builder
 src/fde_lab/db/          schema and policies, session handling, startup guard, Postgres store
 src/fde_lab/retrieval/   chunking, search, guard, prompt, assistant, evaluation
+src/fde_lab/pii/         identifier detection, masking proxy, residue check, evaluation
 infra/                   Keycloak and Postgres compose file, the generated realm
 tests/                   determinism, synthetic-data guard, rules, access control
 tests/auth/              token attacks, access matrix, key rotation, real-Keycloak tests
 tests/db/                row-level security, pooling, writes, startup guard, retrieval on Postgres
 tests/retrieval/         chunking, query handling, prompt, guard, evaluation metric
+tests/pii/               detectors, masking and restore, residue check, hostile variants, /ask
 ```
 
 ## License
