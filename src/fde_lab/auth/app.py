@@ -24,6 +24,7 @@ from pydantic import BaseModel, Field
 
 from ..datagen import generate_all
 from ..datagen.acl import can_read, can_read_request
+from ..pii.proxy import PiiBlocked
 from ..retrieval.assistant import Assistant
 from ..retrieval.guard import PermissionLeak
 from .tokens import Identity, KeyServiceUnavailable, RoleError, TokenError, TokenVerifier
@@ -178,6 +179,10 @@ def create_app(
                 answer = assistant.ask(user, body.question)
             except PermissionLeak as exc:
                 raise fail_closed(exc) from exc
+            except PiiBlocked as exc:
+                # The proxy refused to send identifier-shaped text to the model. Kinds only.
+                log.error("pii guard failed closed: %s", exc.kinds)
+                raise HTTPException(500, "pii_guard_failed_closed") from exc
             return {
                 "answer": answer.text,
                 "sources": [
