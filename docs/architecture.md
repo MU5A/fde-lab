@@ -68,7 +68,7 @@ sequenceDiagram
 | Tenant isolation | Row-level security per tenant and role, see [tenant-isolation.md](tenant-isolation.md) | **Built (Day 3)** |
 | Retrieval with access control | The access filter runs inside the query, so unauthorized text never reaches the model, see [retrieval.md](retrieval.md) | **Built (Day 4)** |
 | PII guardrail proxy | Masks identifiers before a model call and restores them after, see [pii-guard.md](pii-guard.md) | **Built (Day 5)** |
-| Approval workflow | Durable workflow that waits for a human above the cost threshold | Planned, Day 6 |
+| Approval workflow | Durable workflow that waits for a human at or above the cost threshold, see [approval.md](approval.md) | **Built (Day 6)** |
 | Document extraction | OCR and field extraction from noisy scans | Planned, Day 7 |
 | Hybrid store and ETL | Relational and vector storage with reconciliation checks | Planned, Day 8 |
 | MCP server | Safe, scoped access to the simulated legacy system | Planned, Day 9 |

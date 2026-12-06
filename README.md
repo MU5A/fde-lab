@@ -120,7 +120,7 @@ No route is a denial. The system routes, and clinicians decide.
 - A startup guard that refuses to run as a superuser, an owner or a `BYPASSRLS` role, and refuses
   a schema with an unprotected table. These are the silent ways RLS stops working.
 - Identifying columns (`ssn`, `phone`, `email`) that the application role cannot read, and an
-  append-only decisions table that Day 6 will write to.
+  append-only decisions table for human decisions (see Day 6's limits).
 - 262 tests (as of Day 3) in their own CI job against a real Postgres. A hidden resource now returns the same
   404 as a missing one, which closes a limit recorded on Day 2.
 - A mutation run: 17 deliberate breakages of the policies, grants and session code, every one
@@ -201,6 +201,42 @@ No route is a denial. The system routes, and clinicians decide.
 | Every hostile variant ends as recorded, known leaks included | `test_every_hostile_case_ends_as_recorded` |
 | The server puts every model call behind the proxy | `test_the_server_puts_every_model_call_behind_the_proxy` |
 
+## Day 6: what exists
+
+- [`docs/approval.md`](docs/approval.md): the workflow, the traps, what was measured on synthetic
+  data, what I changed after seeing results, and what it does not do.
+- A workflow in which an approval recommendation at or above 10,000 waits for a reviewer in the
+  request's region or a medical director, and is recorded under the identity in their token. The
+  cost comes from the system of record, so a model cannot talk its way past the gate. Output the
+  model got wrong goes to a person, and a deadline escalates, never approves.
+- One transaction per change (case, append-only event, outbox message), and a worker that
+  delivers each message at least once to a simulated claims ledger that ignores repeats.
+- A crash drill that kills a real process with SIGKILL at five points: every run ends with
+  exactly one approval in the ledger, by the person who made it. A receiver that does not
+  ignore repeats gets two, and the audit names the duplicate.
+- Measured on synthetic data with scripted hostile recommenders: nothing at or above the
+  threshold finished without a person. Two findings changed the code: `NO_AUTH_NEEDED` closed all
+  190 such requests until the procedure's own flag was checked, and a reviewer identity with
+  region `*` could approve any region. One exposure is reported, not fixed: an always-approve
+  model gets 466 requests below the threshold approved that the gold rules send to a person.
+- 147 new tests that need nothing but Python, 523 in the default run. 65 deliberate breakages,
+  every one caught. Four survived at first and led to new tests.
+
+### What the tests prove
+
+| Property | Test |
+|---|---|
+| Approvals at or above 10,000 wait for a person, at the exact boundary | `TestThreshold` |
+| What the model says about cost or sign-off is never read | `test_the_cost_comes_from_the_system_of_record` |
+| `NO_AUTH_NEEDED` closes only a procedure that needs no authorization | `TestNoAuthNeeded` |
+| Once a person owns a case, no recommendation finishes it | `TestOnceAPersonOwnsACase` |
+| Only a reviewer of the region or a medical director decides, and a hidden case is a plain 404 | `TestWhoMayDecide`, `test_a_hidden_case_and_a_missing_one_get_the_same_404` |
+| A decision on a replaced recommendation is refused, and a case is decided once, even with 20 at once | `TestWhatADecisionMustMatch`, `TestTwoPeopleAtOnce` |
+| A kill at any point leaves all of a change or none, and ends in one approval | `test_durability.py` |
+| Escalation never approves | `TestEscalation` |
+| The audit names each kind of damage planted in the records | `test_audit.py` |
+| Every measured number in the doc | `test_evaluate.py` |
+
 ## Run it
 
 Requires Python 3.11 or newer. The integration and database tests also need Docker.
@@ -215,6 +251,7 @@ docker compose -f infra/compose.yaml up -d --wait
 python -m fde_lab.db
 python -m fde_lab.retrieval.evaluate
 python -m fde_lab.pii.evaluate
+python -m fde_lab.approval.evaluate
 REQUIRE_KEYCLOAK=1 pytest -m integration -q
 REQUIRE_POSTGRES=1 pytest -m db -q
 DATABASE_URL=postgresql://fde_app:synthetic-app@localhost:5432/fdelab python -m fde_lab.auth
@@ -224,18 +261,20 @@ DATABASE_URL=postgresql://fde_app:synthetic-app@localhost:5432/fdelab python -m 
 
 ```
 docs/                    discovery, architecture, synthetic data, auth bridge, tenant isolation,
-                         retrieval, PII guard
+                         retrieval, PII guard, approval workflow
 src/fde_lab/datagen/     generator, routing rules, access-control oracle
 src/fde_lab/auth/        token verification, role resolution, API, Keycloak realm builder
 src/fde_lab/db/          schema and policies, session handling, startup guard, Postgres store
 src/fde_lab/retrieval/   chunking, search, guard, prompt, assistant, evaluation
 src/fde_lab/pii/         identifier detection, masking proxy, residue check, evaluation
+src/fde_lab/approval/    workflow, durable store, outbox worker, claims stand-in, audit, crash drill
 infra/                   Keycloak and Postgres compose file, the generated realm
 tests/                   determinism, synthetic-data guard, rules, access control
 tests/auth/              token attacks, access matrix, key rotation, real-Keycloak tests
 tests/db/                row-level security, pooling, writes, startup guard, retrieval on Postgres
 tests/retrieval/         chunking, query handling, prompt, guard, evaluation metric
 tests/pii/               detectors, masking and restore, residue check, hostile variants, /ask
+tests/approval/          gate, decisions, escalation, process kills, audit, /approvals, measured results
 ```
 
 ## License
