@@ -36,7 +36,7 @@ other, which separate demos cannot.
 | 4 | Oct 19 | Permission-filtered retrieval | **Done** |
 | 5 | Oct 20 | PII guardrail proxy | **Done** |
 | 6 | Oct 21 | Human-approval workflow | **Done** |
-| 7 | Oct 22 | Document extraction from noisy scans | Planned |
+| 7 | Oct 22 | Document extraction from noisy scans | **Done** |
 | 8 | Oct 23 | ETL into a hybrid store | Planned |
 | 9 | Oct 24 | MCP server over a simulated legacy system | Planned |
 | 10 | Oct 25 | One-command deployment | Planned |
