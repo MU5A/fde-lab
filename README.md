@@ -237,6 +237,42 @@ No route is a denial. The system routes, and clinicians decide.
 | The audit names each kind of damage planted in the records | `test_audit.py` |
 | Every measured number in the doc | `test_evaluate.py` |
 
+## Day 7: what exists
+
+- [`docs/extraction.md`](docs/extraction.md): the extractor, the traps, what was measured on
+  synthetic data, what I changed after seeing results, and what it does not do.
+- Field extraction from faxed pre-authorization forms. **The scan is simulated**: a generated
+  request laid out as the text of a faxed page and damaged by a noise model I wrote. No image and
+  no OCR engine is involved, so the numbers describe the noise model, not a real engine.
+- Typed repair of look-alike characters only where a field's shape says what a character must
+  be, and cross-checks against a second source for every value that says who and what a request
+  is about: name and date of birth against the directory, the procedure against the note, the
+  diagnosis against the procedure, the amount against a fee schedule, the date against the fax
+  stamp. A form with any reason goes to a person, and never reaches the Day 6 gate.
+- Measured on synthetic data with a held-out noise seed: clean pages 1,500 of 1,500 accepted with
+  every value right; light noise 1,241 accepted, 18 of them with a wrong value; heavy noise 402
+  accepted, 17 with a wrong value. Without the cross-checks, 50 and 93. With them, no accepted form
+  has the wrong member, procedure or diagnosis, and no amount lands on the wrong side of 10,000.
+- One exposure is reported, not fixed: a therapy duration stated once in the note, "11 days" read
+  as "71 days", turns a clinical review into an approval below the threshold. 1 of 1,241 accepted
+  forms at light noise.
+- 215 new tests that need nothing but Python, 738 in the default run. 58 deliberate breakages,
+  every one caught. Two survived at first and led to new tests.
+
+### What the tests prove
+
+| Property | Test |
+|---|---|
+| Every generated request as a clean form is accepted with every value right | `test_every_generated_request_as_a_clean_form_is_accepted...` |
+| Look-alikes are repaired only inside ids, codes, dates and amounts; anything else is unreadable | `test_parse.py` |
+| A misread id that names another real member is caught by name and date of birth | `TestTheMember` |
+| A misread procedure is caught by the note or the diagnosis | `TestTheProcedure` |
+| An amount that loses a digit, or lands near the threshold, goes to a person | `TestTheAmount` |
+| The note is never searched for fields, and a lost line is never filled from elsewhere | `TestThePage` |
+| An unreadable or contradictory therapy duration is never zero and never accepted | `TestTherapyDays`, `TestTheNote` |
+| Only an accepted form reaches the Day 6 gate, and its reasons carry no values | `TestTheGate` |
+| Every measured number and every hostile outcome in the doc, known exposures included | `test_evaluate.py` |
+
 ## Run it
 
 Requires Python 3.11 or newer. The integration and database tests also need Docker.
@@ -252,6 +288,7 @@ python -m fde_lab.db
 python -m fde_lab.retrieval.evaluate
 python -m fde_lab.pii.evaluate
 python -m fde_lab.approval.evaluate
+python -m fde_lab.extract.evaluate
 REQUIRE_KEYCLOAK=1 pytest -m integration -q
 REQUIRE_POSTGRES=1 pytest -m db -q
 DATABASE_URL=postgresql://fde_app:synthetic-app@localhost:5432/fdelab python -m fde_lab.auth
@@ -261,13 +298,14 @@ DATABASE_URL=postgresql://fde_app:synthetic-app@localhost:5432/fdelab python -m 
 
 ```
 docs/                    discovery, architecture, synthetic data, auth bridge, tenant isolation,
-                         retrieval, PII guard, approval workflow
+                         retrieval, PII guard, approval workflow, extraction
 src/fde_lab/datagen/     generator, routing rules, access-control oracle
 src/fde_lab/auth/        token verification, role resolution, API, Keycloak realm builder
 src/fde_lab/db/          schema and policies, session handling, startup guard, Postgres store
 src/fde_lab/retrieval/   chunking, search, guard, prompt, assistant, evaluation
 src/fde_lab/pii/         identifier detection, masking proxy, residue check, evaluation
 src/fde_lab/approval/    workflow, durable store, outbox worker, claims stand-in, audit, crash drill
+src/fde_lab/extract/     simulated form and scanner, field reading, cross-checks, evaluation
 infra/                   Keycloak and Postgres compose file, the generated realm
 tests/                   determinism, synthetic-data guard, rules, access control
 tests/auth/              token attacks, access matrix, key rotation, real-Keycloak tests
@@ -275,6 +313,7 @@ tests/db/                row-level security, pooling, writes, startup guard, ret
 tests/retrieval/         chunking, query handling, prompt, guard, evaluation metric
 tests/pii/               detectors, masking and restore, residue check, hostile variants, /ask
 tests/approval/          gate, decisions, escalation, process kills, audit, /approvals, measured results
+tests/extract/           parsers, page reading, cross-checks, form and noise, measured results
 ```
 
 ## License
