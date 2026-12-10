@@ -273,6 +273,43 @@ No route is a denial. The system routes, and clinicians decide.
 | Only an accepted form reaches the Day 6 gate, and its reasons carry no values | `TestTheGate` |
 | Every measured number and every hostile outcome in the doc, known exposures included | `test_evaluate.py` |
 
+## Day 8: what exists
+
+- [`docs/etl.md`](docs/etl.md): the loader, the two stores and the sync between them, the traps,
+  what was measured on synthetic data, what I changed after seeing results, and what it does not do.
+- A loader for nightly extracts from Acme's claims platform. **The platform, its history of
+  changes and the transfer job's faults are simulated**, and the embedding is a feature-hashed
+  stand-in, not a language model.
+- A file is refused whole, writing nothing, when its name, encoding, CSV, header, trailer or the
+  sender's control totals fail. A bad row goes to quarantine with a code. A good row is applied
+  only when its version is newer, so files can arrive late, early or twice.
+- A relational side and a separate vector side, kept in step by a change log and a cursor
+  committed with the vectors. The vector side holds only notes masked with the Day 5 masker. A
+  reconciliation names thirteen ways the two sides can disagree and rebuilds what it can.
+- Hybrid search with the access filter in the same query as the ranking, then a second check of
+  every hit against the relational side.
+- Measured on synthetic data: in order, every record equals the source. Through 14 faulty
+  deliveries of 11 files, 1,498 of 1,500 records equal the source and the other 2 are named as
+  behind the source. A naive loader over the same deliveries gets 12 live records wrong, brings
+  back a withdrawn request and loads a record that does not exist; in order, it still gets 6 wrong.
+- A crash drill that kills real load and sync processes: with the correct order the restart finds
+  nothing to repair; with the cursor committed first it loses 57 records, all found and rebuilt.
+- 174 new tests that need nothing but Python, 912 in the default run. 83 deliberate breakages,
+  every one caught. Ten survived at first and led to new tests.
+
+### What the tests prove
+
+| Property | Test |
+|---|---|
+| A refused file writes nothing, whatever is wrong with it, including a cut at any byte | `TestWholeFileRefusals` |
+| Any order of files, with repeats, ends in the same state, and a withdrawal stays withdrawn | `TestFilesAndOrder` |
+| Each bad value has its own reason, and quarantine carries codes, never values | `TestRowChecks` |
+| The vector side holds no identifier, and a note the masker cannot clean is held | `test_index.py` |
+| Each kind of disagreement between the sides is named, and the repair rebuilds it | `test_reconcile.py` |
+| The top k are the top k of what the caller may read, and nothing else is shown | `TestCorrectness`, `TestSecondCheck` |
+| A kill at any point leaves nothing to repair, and the wrong order's losses are all found | `test_drill.py` |
+| Every measured number in the doc, the naive loader's included | `test_evaluate.py` |
+
 ## Run it
 
 Requires Python 3.11 or newer. The integration and database tests also need Docker.
@@ -289,6 +326,7 @@ python -m fde_lab.retrieval.evaluate
 python -m fde_lab.pii.evaluate
 python -m fde_lab.approval.evaluate
 python -m fde_lab.extract.evaluate
+python -m fde_lab.etl.evaluate
 REQUIRE_KEYCLOAK=1 pytest -m integration -q
 REQUIRE_POSTGRES=1 pytest -m db -q
 DATABASE_URL=postgresql://fde_app:synthetic-app@localhost:5432/fdelab python -m fde_lab.auth
@@ -298,7 +336,7 @@ DATABASE_URL=postgresql://fde_app:synthetic-app@localhost:5432/fdelab python -m 
 
 ```
 docs/                    discovery, architecture, synthetic data, auth bridge, tenant isolation,
-                         retrieval, PII guard, approval workflow, extraction
+                         retrieval, PII guard, approval workflow, extraction, ETL
 src/fde_lab/datagen/     generator, routing rules, access-control oracle
 src/fde_lab/auth/        token verification, role resolution, API, Keycloak realm builder
 src/fde_lab/db/          schema and policies, session handling, startup guard, Postgres store
@@ -306,6 +344,7 @@ src/fde_lab/retrieval/   chunking, search, guard, prompt, assistant, evaluation
 src/fde_lab/pii/         identifier detection, masking proxy, residue check, evaluation
 src/fde_lab/approval/    workflow, durable store, outbox worker, claims stand-in, audit, crash drill
 src/fde_lab/extract/     simulated form and scanner, field reading, cross-checks, evaluation
+src/fde_lab/etl/         simulated platform and channel, loader, two stores, sync, reconciliation, search
 infra/                   Keycloak and Postgres compose file, the generated realm
 tests/                   determinism, synthetic-data guard, rules, access control
 tests/auth/              token attacks, access matrix, key rotation, real-Keycloak tests
@@ -314,6 +353,7 @@ tests/retrieval/         chunking, query handling, prompt, guard, evaluation met
 tests/pii/               detectors, masking and restore, residue check, hostile variants, /ask
 tests/approval/          gate, decisions, escalation, process kills, audit, /approvals, measured results
 tests/extract/           parsers, page reading, cross-checks, form and noise, measured results
+tests/etl/               file and row checks, order, sync, reconciliation, search, process kills, results
 ```
 
 ## License
