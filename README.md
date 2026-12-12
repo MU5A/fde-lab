@@ -310,6 +310,45 @@ No route is a denial. The system routes, and clinicians decide.
 | A kill at any point leaves nothing to repair, and the wrong order's losses are all found | `test_drill.py` |
 | Every measured number in the doc, the naive loader's included | `test_evaluate.py` |
 
+## Day 9: what exists
+
+- [`docs/mcp.md`](docs/mcp.md): the MCP server, the traps, what was measured on synthetic data,
+  what I changed after seeing results, and what it does not do.
+- An MCP server (revision 2025-06-18, JSON-RPC over HTTP, written from the specification with
+  the standard library) with three read-only tools over Acme's claims platform. **The platform is
+  simulated**: a SOAP service whose one service account can read everything and write, and which
+  hands back each member's name, SSN, phone and email inside every request.
+- The caller is the Day 2 token, never the message. Each tool applies the Day 1 access rule to the
+  region the platform reports, copies out an allow-list of fields, decodes the platform's codes
+  and refuses any answer it cannot decode, and masks the note with the Day 5 masker.
+- The only code that talks to the platform refuses its write operations before anything is sent,
+  escapes every value, parses strictly, keeps at most 4 calls in flight and retries a busy fault
+  at most twice within a deadline.
+- Measured on synthetic data: 22,500 calls (every user for every request) match the Day 1 oracle
+  with 0 disagreements; 0 member identifiers in any answer; 28 hostile calls, 0 reaching the
+  platform. Under 40 calls at once to a platform that serves 4, all 40 answered with 0 busy faults.
+  A naive pass-through wrapper over the same platform returns all 1,500 records to a north
+  reviewer, 985 outside their region, every one with the member's SSN, and lets one call void a
+  record.
+- 232 new tests that need nothing but Python, 1,144 in the default run. 88 deliberate breakages,
+  every one caught. Eight survived at first: three exposed code that did nothing and was removed,
+  five led to new tests, one of them for a real gap (a gateway's error page was never retried).
+
+### What the tests prove
+
+| Property | Test |
+|---|---|
+| No write reaches the platform, whatever is asked | `TestOnlyReads`, `test_hostile_arguments_never_reach_the_platform` |
+| A caller reads exactly what the Day 1 oracle allows, and a refusal looks like a missing id | `TestWhoMayRead`, `test_access_matches_the_oracle_for_every_user_and_request` |
+| Only allow-listed fields leave, and no member identifier in any form | `TestWhatLeaves`, `test_no_member_identifier_in_any_answer` |
+| An answer the server cannot fully decode is refused whole | `test_a_value_it_cannot_decode_refuses_the_whole_answer`, `test_a_missing_field_refuses_the_whole_answer` |
+| Coverage is right on both end days and with no end date | `TestCoverage` |
+| Lists are complete, ordered, paged and filtered even when the platform is not | `TestLists` |
+| Arguments are checked exactly, and a rejected one is never logged | `TestArguments`, `TestAudit` |
+| The JSON-RPC and HTTP rules, the token included | `test_server.py`, `test_transport.py` |
+| The platform is never sent more than 4 calls at once | `TestCap`, `test_pressure` |
+| Every measured number in the doc, the naive wrapper's included | `test_evaluate.py` |
+
 ## Run it
 
 Requires Python 3.11 or newer. The integration and database tests also need Docker.
@@ -327,6 +366,7 @@ python -m fde_lab.pii.evaluate
 python -m fde_lab.approval.evaluate
 python -m fde_lab.extract.evaluate
 python -m fde_lab.etl.evaluate
+python -m fde_lab.mcp.evaluate
 REQUIRE_KEYCLOAK=1 pytest -m integration -q
 REQUIRE_POSTGRES=1 pytest -m db -q
 DATABASE_URL=postgresql://fde_app:synthetic-app@localhost:5432/fdelab python -m fde_lab.auth
@@ -336,7 +376,7 @@ DATABASE_URL=postgresql://fde_app:synthetic-app@localhost:5432/fdelab python -m 
 
 ```
 docs/                    discovery, architecture, synthetic data, auth bridge, tenant isolation,
-                         retrieval, PII guard, approval workflow, extraction, ETL
+                         retrieval, PII guard, approval workflow, extraction, ETL, MCP server
 src/fde_lab/datagen/     generator, routing rules, access-control oracle
 src/fde_lab/auth/        token verification, role resolution, API, Keycloak realm builder
 src/fde_lab/db/          schema and policies, session handling, startup guard, Postgres store
@@ -345,6 +385,7 @@ src/fde_lab/pii/         identifier detection, masking proxy, residue check, eva
 src/fde_lab/approval/    workflow, durable store, outbox worker, claims stand-in, audit, crash drill
 src/fde_lab/extract/     simulated form and scanner, field reading, cross-checks, evaluation
 src/fde_lab/etl/         simulated platform and channel, loader, two stores, sync, reconciliation, search
+src/fde_lab/mcp/         simulated SOAP platform, read-only client, tools, MCP protocol, HTTP transport
 infra/                   Keycloak and Postgres compose file, the generated realm
 tests/                   determinism, synthetic-data guard, rules, access control
 tests/auth/              token attacks, access matrix, key rotation, real-Keycloak tests
@@ -354,6 +395,7 @@ tests/pii/               detectors, masking and restore, residue check, hostile 
 tests/approval/          gate, decisions, escalation, process kills, audit, /approvals, measured results
 tests/extract/           parsers, page reading, cross-checks, form and noise, measured results
 tests/etl/               file and row checks, order, sync, reconciliation, search, process kills, results
+tests/mcp/               client, tools, access, decoding, protocol, HTTP and tokens, pressure, results
 ```
 
 ## License

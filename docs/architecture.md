@@ -71,7 +71,7 @@ sequenceDiagram
 | Approval workflow | Durable workflow that waits for a human at or above the cost threshold, see [approval.md](approval.md) | **Built (Day 6)** |
 | Document extraction | Field extraction from simulated noisy scans, with cross-checks and a person for anything it cannot vouch for, see [extraction.md](extraction.md) | **Built (Day 7)** |
 | Hybrid store and ETL | Nightly extracts from the simulated claims platform into a relational side and a separate vector side, with reconciliation between them, see [etl.md](etl.md) | **Built (Day 8)** |
-| MCP server | Safe, scoped access to the simulated legacy system | Planned, Day 9 |
+| MCP server | Read-only tools over the simulated legacy claims platform, scoped to what the signed-in user may read, see [mcp.md](mcp.md) | **Built (Day 9)** |
 | Packaging | One-command install into a local cluster | Planned, Day 10 |
 | Air-gapped install | Offline image bundle and an enforced egress deny | Planned, Day 11 |
 | Local inference | A quantized model serving triage on one machine | Planned, Day 12 |

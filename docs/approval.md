@@ -136,7 +136,8 @@ is run again in a new process, and the audit reads the result.
 
 The last row is the negative control and the honest limit: the workflow's guarantee is at least
 once, and exactly one entry depends on the receiver. Whether Acme's claims platform accepts an
-idempotency key is a question for Day 9, which builds the stand-in for that system.
+idempotency key is a question for Day 9, which builds the stand-in for that system. (Day 9 kept
+its MCP server read-only, so the question is still open: see [mcp.md](mcp.md).)
 
 ## What the tests found, and what I changed after seeing results
 
