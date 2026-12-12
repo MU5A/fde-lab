@@ -299,7 +299,11 @@ def measure_pressure(data: dict, *, calls: int = 40, latency: float = 0.05) -> d
             ) -> None:
                 gate.wait()
                 if label == "naive":
-                    answer = naive.call("GetPreAuth", {"REQ_ID": rid})
+                    try:
+                        answer = naive.call("GetPreAuth", {"REQ_ID": rid})
+                    except OSError:  # the naive wrapper handles no connection errors
+                        ok["failed"] += 1
+                        return
                     ok["answered" if "error" not in answer else "failed"] += 1
                 else:
                     reply = tool_call(server, director, "get_preauth_request", {"request_id": rid})

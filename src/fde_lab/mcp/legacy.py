@@ -304,7 +304,13 @@ def serve(legacy: LegacyClaims, host: str = "127.0.0.1", port: int = 0) -> Threa
             action = self.headers.get("SOAPAction", "").strip('"')
             self._send(*legacy.handle(body, action))
 
-    server = ThreadingHTTPServer((host, port), Handler)
+    class Server(ThreadingHTTPServer):
+        # The standard library listens with a backlog of 5. On Linux, connections beyond it
+        # are reset before the service sees them, so a burst would measure the socket queue,
+        # not the platform's own limit. A real server keeps a longer queue.
+        request_queue_size = 128
+
+    server = Server((host, port), Handler)
     server.daemon_threads = True
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server

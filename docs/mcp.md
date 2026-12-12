@@ -155,8 +155,9 @@ of the hostile strings in the audit.
 
 **Pressure.** 40 calls at once, over real HTTP, to a platform that serves 4 at a time with 50
 milliseconds per call. This server: 40 answered, 0 busy faults, at most 4 calls in flight. The
-naive wrapper: 16, 17 and 23 of the 40 lost to busy faults in three runs on the build machine.
-Its peak of 5 counts the calls the platform refused as they arrived.
+naive wrapper: 36 of the 40 lost to busy faults, the same in three runs on the build machine; the
+first 4 to arrive were answered. Its peak of 5 counts the calls the platform refused as they
+arrived. The naive count depends on thread timing, so the test pins only that it loses some.
 
 **The naive wrapper.** The same requests through `naive.py` for a north reviewer: all 1,500
 records returned, 985 of them outside the reviewer's region, and every one of the 1,500 answers
@@ -191,6 +192,18 @@ operations as tools, and one call to `VoidPreAuth` voided a record.
    as "no end", which is also a valid date after every requested date; and the list tool dropped
    closed cases after asking only for open ones. A mutation of each survived because each changed
    nothing. I removed all three rather than keep code no test can hold in place.
+
+6. **CI found that my pressure test measured the socket, not the platform.** The first push failed
+   in both Python jobs on the naive wrapper's side of the pressure run: on Linux, Python's
+   `ThreadingHTTPServer` listens with a backlog of 5, so most of the 40 simultaneous connections
+   were reset before the stand-in saw them, and the naive wrapper's threads died on the reset
+   without being counted. This server's side passed unchanged, since it never opens more than 4
+   connections and retries a failed one. I gave the stand-in a listen backlog of 128, as a real
+   server would have, and the naive count now records a connection error as a failure. Nothing
+   pinned for this server changed. The naive wrapper's losses did: with the short queue, on macOS,
+   it lost 16, 17 and 23 of 40 in three runs; with the longer queue it loses 36 every time. I have
+   not measured why. The likely reason is that the short queue held some connections back, so
+   fewer arrived together. The figure above is the new one.
 
 ## Tests and mutation check
 

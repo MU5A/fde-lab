@@ -112,7 +112,6 @@ def test_pressure(dataset):
     }
     naive = out["naive"]
     assert naive["busy_faults"] > 0 and naive["answered"] + naive["failed"] == 40
-    assert naive["failed"] == naive["busy_faults"]
 
 
 class TestTheGrading:
