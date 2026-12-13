@@ -181,6 +181,20 @@ alone.
    that signs people in and lets everyone read everything, and the smoke test fails it on three
    checks.
 
+7. **CI found that on Linux every process of ours looked foreign.** The first push failed in
+   both Python jobs and the deploy job, each time with `preflight_port_in_use` while our own API
+   held the port. Linux's `ps` (procps) cuts piped output to 80 columns, so the command line that
+   proves a process is ours lost its state directory; and its `-a` leaves out session leaders,
+   which our processes are, so the drill's process count saw none. macOS does neither, so nothing
+   failed here. The deploy failed safe: it refused rather than stopping anything. Both `ps` calls
+   now ask for unlimited width (`-ww`) and every process (`-A`, the same on both systems, unlike
+   `-e`, which on macOS shows the environment), and a test now uses a 250-character state path.
+   That test passes on macOS with or without the fix; only CI's Linux jobs hold the fix in place.
+8. **One of my tests raced the worker.** Rerunning the suite after that fix, the data-survives
+   test failed 2 times in 6 on its own: it read the heartbeat as soon as the ledger showed the
+   second delivery, but the worker writes its heartbeat after the round. The test now waits for
+   the heartbeat as well, and passed 8 times in 8. Nothing in the deploy changed.
+
 ## What it does not do
 
 - **No cluster.** One host, plain processes, one service port, and the downtime above. A cluster
@@ -220,8 +234,8 @@ alone.
 
 ## Tests and mutation check
 
-174 new tests that need nothing but Python, so they run in both Python jobs: 173 in `tests/deploy`
-and one for `/healthz` naming the release. The default run is now 1,318 tests. They start real
+175 new tests that need nothing but Python, so they run in both Python jobs: 174 in `tests/deploy`
+and one for `/healthz` naming the release. The default run is now 1,319 tests. They start real
 processes; the whole default run took 4 minutes on the build machine (2 before today). Seven more in
 `tests/deploy_ci` run only in the "One-command deploy" job.
 

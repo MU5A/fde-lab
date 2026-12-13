@@ -375,7 +375,7 @@ No route is a denial. The system routes, and clinicians decide.
 - A fifth CI job, "One-command deploy", runs the same command against real Keycloak and Postgres:
   every user's access with real tokens, a decision that survives a re-run and a new release, and
   the reset path measured deleting it, after which the deploy refuses the schema.
-- 174 new tests that need nothing but Python, 1,318 in the default run, and 7 in CI's deploy job.
+- 175 new tests that need nothing but Python, 1,319 in the default run, and 7 in CI's deploy job.
   84 deliberate breakages, every one caught. Four survived at first and led to new tests.
 
 ### What the tests prove
