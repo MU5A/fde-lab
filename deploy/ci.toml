@@ -1,0 +1,15 @@
+# CI's "One-command deploy" job: real Keycloak and Postgres from infra/compose.yaml.
+# The administrator's database URL comes from the environment variable named below, never this file.
+state_dir = "../.deploy/ci"
+issuer = "http://localhost:8080/realms/acme"
+port = 8000
+candidate_port = 8001
+approvals = true
+worker_interval_seconds = 1
+ready_timeout_seconds = 60
+
+[database]
+host = "localhost"
+port = 5432
+dbname = "fdelab"
+admin_url_env = "DEPLOY_ADMIN_DSN"

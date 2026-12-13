@@ -107,6 +107,7 @@ def create_app(
     store: DataStore,
     assistant: Assistant | None = None,
     approvals: ApprovalService | None = None,
+    release: str | None = None,
 ) -> FastAPI:
     app = FastAPI(title="fde-lab auth bridge")
     bearer = HTTPBearer(auto_error=False)
@@ -127,7 +128,9 @@ def create_app(
 
     @app.get("/healthz")
     def healthz() -> dict:
-        return {"status": "ok"}
+        # The release lets a deploy tell its own process from whatever else answers on the port.
+        # It says nothing about whether tokens or the database work; the deploy's smoke test does.
+        return {"status": "ok"} if release is None else {"status": "ok", "release": release}
 
     @app.get("/whoami")
     def whoami(user: Identity = Depends(current_user)) -> dict:

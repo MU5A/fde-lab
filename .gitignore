@@ -12,3 +12,6 @@ data/generated/
 
 # A stopped daily run leaves this note for the owner; it is never committed.
 STUCK.md
+
+# A deployment's state: secrets, logs, data. Never committed.
+.deploy/

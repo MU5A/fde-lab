@@ -1,0 +1,8 @@
+# One host, with the simulated identity provider (python -m fde_lab.deploy.idp) and no database:
+# the API serves the in-memory store. Holds no secret; the deploy generates its own.
+state_dir = "../.deploy/local"
+issuer = "http://127.0.0.1:8180/realms/acme"
+port = 8000
+candidate_port = 8001
+approvals = true
+worker_interval_seconds = 2

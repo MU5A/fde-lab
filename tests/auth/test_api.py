@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import pytest
+from fastapi.testclient import TestClient
 
+from fde_lab.auth.app import create_app
 from fde_lab.auth.tokens import KeyServiceUnavailable, TokenVerifier
 from fde_lab.datagen.acl import can_read, can_read_request
 from fde_lab.datagen.generate import make_users
@@ -26,6 +28,10 @@ def _user(user_id: str) -> dict:
 class TestStatusCodes:
     def test_healthz_needs_no_token(self, client):
         assert client.get("/healthz").json() == {"status": "ok"}
+
+    def test_healthz_names_the_release_when_deployed(self, verifier, store):
+        app = create_app(verifier, store, release="r9")
+        assert TestClient(app).get("/healthz").json() == {"status": "ok", "release": "r9"}
 
     def test_missing_token_is_401_with_challenge(self, client):
         response = client.get("/whoami")

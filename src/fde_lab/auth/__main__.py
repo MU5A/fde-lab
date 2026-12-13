@@ -8,6 +8,7 @@ Environment:
                  /search and /ask are only served when this is set.
   APPROVALS_DB   SQLite file for the approval workflow. Unset means /approvals is not served.
   HOST, PORT     bind address (default: 127.0.0.1:8000)
+  RELEASE_ID     reported by /healthz, so a deploy can tell its own process from another
 """
 
 from __future__ import annotations
@@ -63,6 +64,7 @@ def build_app():
     seed = int(os.environ.get("SEED", "42"))
     approvals_db = os.environ.get("APPROVALS_DB")
     approvals = approval_service(approvals_db, seed) if approvals_db else None
+    release = os.environ.get("RELEASE_ID") or None
     database_url = os.environ.get("DATABASE_URL")
     if database_url:
         from ..db.session import make_pool
@@ -73,8 +75,8 @@ def build_app():
         model = guarded_model(seed)
         pool = make_pool(database_url)
         assistant = Assistant(PgRetriever(pool), model)
-        return create_app(verifier, PgStore(pool), assistant, approvals)
-    return create_app(verifier, Store.generate(seed), approvals=approvals)
+        return create_app(verifier, PgStore(pool), assistant, approvals, release)
+    return create_app(verifier, Store.generate(seed), approvals=approvals, release=release)
 
 
 def main() -> None:

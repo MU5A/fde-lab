@@ -67,8 +67,8 @@ def schema_sql() -> str:
     return files("fde_lab.db").joinpath("schema.sql").read_text()
 
 
-def bootstrap(conn: psycopg.Connection) -> None:
-    """Create the two roles (idempotently) and an empty schema owned by fde_owner."""
+def ensure_roles(conn: psycopg.Connection, app_password: str = APP_PASSWORD) -> None:
+    """Create the two roles if they are missing, and re-assert the application role's attributes."""
     conn.execute(
         sql.SQL(
             """
@@ -92,8 +92,17 @@ def bootstrap(conn: psycopg.Connection) -> None:
     conn.execute(
         sql.SQL(
             "ALTER ROLE {} NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE LOGIN PASSWORD {}"
-        ).format(sql.Identifier(APP_ROLE), sql.Literal(APP_PASSWORD))
+        ).format(sql.Identifier(APP_ROLE), sql.Literal(app_password))
     )
+
+
+def bootstrap(conn: psycopg.Connection) -> None:
+    """Create the two roles (idempotently) and an empty schema owned by fde_owner.
+
+    This drops the schema, and every recorded decision with it. It is for tests and a fresh
+    local database. A deployment uses `fde_lab.deploy.pg.install`, which never drops anything.
+    """
+    ensure_roles(conn)
     conn.execute(sql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(sql.Identifier(SCHEMA)))
     conn.execute(
         sql.SQL("CREATE SCHEMA {} AUTHORIZATION {}").format(

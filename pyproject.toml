@@ -24,10 +24,11 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-m 'not integration and not db'"
+addopts = "-m 'not integration and not db and not deploy'"
 markers = [
     "integration: needs a running Keycloak container (see docs/auth.md)",
     "db: needs a running Postgres container (see docs/tenant-isolation.md)",
+    "deploy: needs the release CI's one-command deploy job started (see docs/deploy.md)",
 ]
 
 [tool.ruff]
