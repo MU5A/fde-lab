@@ -123,3 +123,18 @@ def test_port_free(state):
         port = sock.getsockname()[1]
         assert not process.port_free("127.0.0.1", port)
     assert process.port_free("127.0.0.1", port)
+
+
+def test_ownership_survives_a_long_state_path(tmp_path):
+    """Found in CI: Linux's ps cut piped output to 80 columns, so every process looked foreign."""
+    deep = tmp_path / ("d" * 120) / ("e" * 120) / "state"
+    state = State(deep)
+    state.prepare()
+    cmd = [sys.executable, "-c", "import time; time.sleep(60)", process.LAUNCHER, "worker"]
+    proc = subprocess.Popen([*cmd, str(state.root), "r1"], start_new_session=True)
+    try:
+        assert process.is_ours(proc.pid, state, "worker")
+        assert (proc.pid, "worker") in process.ours_on_this_host(state)
+    finally:
+        proc.kill()
+        proc.wait()

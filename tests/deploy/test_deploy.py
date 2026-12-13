@@ -167,8 +167,13 @@ class TestANewRelease:
         up(make_config("r2"))
         service.submit(Recommendation(second, "APPROVE_RECOMMENDED", "CRITERIA_MET"))
         assert wait_for(lambda: [r["request_id"] for r in ledger.records()] == [first, second])
-        beat = json.loads(state.heartbeat().read_text())
-        assert beat["release"] == "r2" and beat["delivered"] == 1
+
+        # The heartbeat is written after the round's delivery, so it can lag the ledger.
+        def beat():
+            return json.loads(state.heartbeat().read_text())
+
+        assert wait_for(lambda: beat()["delivered"] == 1)
+        assert beat()["release"] == "r2"
         assert service.get(_Director(), first).state == "APPROVED"
 
     def test_a_release_id_cannot_be_reused_for_another_configuration(self, config, make_config):

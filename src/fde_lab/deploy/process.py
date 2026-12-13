@@ -91,7 +91,8 @@ def command_line(pid: int) -> str | None:
     """The command a pid runs now, or None if there is no such live process."""
     try:
         out = subprocess.run(
-            ["ps", "-p", str(pid), "-o", "stat=", "-o", "command="],
+            # -ww: procps cuts piped output to 80 columns, which drops the state directory.
+            ["ps", "-ww", "-p", str(pid), "-o", "stat=", "-o", "command="],
             capture_output=True,
             text=True,
             check=False,
@@ -192,7 +193,11 @@ def port_free(host: str, port: int) -> bool:
 
 def ours_on_this_host(state: State) -> list[tuple[int, str]]:
     """Every live launcher process for this state directory: (pid, service). For drills."""
-    out = subprocess.run(["ps", "-axo", "pid=,stat=,command="], capture_output=True, text=True)
+    # -A is every process on Linux and macOS alike; Linux's -a leaves out session leaders,
+    # which is what our processes are.
+    out = subprocess.run(
+        ["ps", "-A", "-ww", "-o", "pid=,stat=,command="], capture_output=True, text=True
+    )
     found = []
     for line in out.stdout.splitlines():
         pid, _, rest = line.strip().partition(" ")
