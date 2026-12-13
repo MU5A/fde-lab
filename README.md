@@ -349,6 +349,51 @@ No route is a denial. The system routes, and clinicians decide.
 | The platform is never sent more than 4 calls at once | `TestCap`, `test_pressure` |
 | Every measured number in the doc, the naive wrapper's included | `test_evaluate.py` |
 
+## Day 10: what exists
+
+- [`docs/deploy.md`](docs/deploy.md): the one command, the traps, what was measured, what I
+  changed after seeing results, what is proved only in CI, and what it does not do.
+- `python -m fde_lab.deploy up --config deploy/local.toml --release r1`: lock, strict
+  configuration, generated owner-only secrets, preflight of the identity provider and the ports,
+  a database install that never drops anything, then the new release checked on a candidate port
+  while the old one serves, a swap, and a rollback if the new one fails. Running it again changes
+  nothing, or repairs what is broken. The Day 6 worker now runs on a schedule. **The host is
+  simulated** by plain processes on one machine, a release is a configuration of the installed
+  code, and a stand-in identity provider is used where Keycloak is not running.
+- `/healthz` answering 200 proved little: measured before this module, it answered with an
+  unreachable issuer, and a second server on a busy port exited while the first kept answering.
+  Readiness now needs our live process, the release named in `/healthz`, and a smoke test that
+  signs in as three synthetic users and checks what each may and may not read.
+- Measured against a naive deploy (stop, start, poll `/healthz`) on six scenarios, with synthetic
+  users: the naive one reported success in all six; with a wrong audience or unreachable keys it
+  left all 7 signed-in checks failing, once the release serving was not the one it reported, and
+  once it killed an unrelated process its pid file named. This deploy refused or repaired each,
+  and users failed 0 checks. Downtime in a swap: median 0.63 seconds over ten swaps on the build
+  machine, because one host has one port.
+- A drill kills the deploy with SIGKILL at six points; running the command again ends every time
+  with the new release serving, one API and one worker, and nothing orphaned.
+- A fifth CI job, "One-command deploy", runs the same command against real Keycloak and Postgres:
+  every user's access with real tokens, a decision that survives a re-run and a new release, and
+  the reset path measured deleting it, after which the deploy refuses the schema.
+- 174 new tests that need nothing but Python, 1,318 in the default run, and 7 in CI's deploy job.
+  84 deliberate breakages, every one caught. Four survived at first and led to new tests.
+
+### What the tests prove
+
+| Property | Test |
+|---|---|
+| A bad release never reaches users: wrong audience, unreachable keys, a process that cannot start | `TestBadReleasesNeverReachUsers` |
+| Readiness refuses another server on the port, an older release, and fails at once if ours exits | `test_checks.py` |
+| The smoke test fails an API that signs people in but lets them read everything | `test_smoke_catches_an_api_that_signs_people_in_but_lets_them_read_everything` |
+| Running it again changes nothing, and repairs a killed API or worker | `TestRunningItAgain` |
+| A failure after the swap brings the old release back, or says nothing serves | `TestRollback` |
+| A kill at any of six points is repaired by running the command again | `test_drill.py` |
+| A pid is never signalled unless it is our launcher for this state directory | `test_process.py` |
+| No secret in the configuration, on a command line, in a log or in a child's environment | `test_config.py`, `test_no_secret_leaves_the_secrets_file`, `test_the_children_do_not_inherit_credentials` |
+| The approvals queue and the claims ledger outlive a release, and the worker delivers | `test_the_queue_and_the_ledger_outlive_the_release` |
+| Real Keycloak and Postgres: access, generated password, decisions kept, schema refused | `tests/deploy_ci` (CI only) |
+| Every measured outcome in the doc, the naive deploy's included | `test_evaluate.py` |
+
 ## Run it
 
 Requires Python 3.11 or newer. The integration and database tests also need Docker.
@@ -367,16 +412,23 @@ python -m fde_lab.approval.evaluate
 python -m fde_lab.extract.evaluate
 python -m fde_lab.etl.evaluate
 python -m fde_lab.mcp.evaluate
+python -m fde_lab.deploy.evaluate
 REQUIRE_KEYCLOAK=1 pytest -m integration -q
 REQUIRE_POSTGRES=1 pytest -m db -q
 DATABASE_URL=postgresql://fde_app:synthetic-app@localhost:5432/fdelab python -m fde_lab.auth
+
+# Day 10: the one command, here with the stand-in identity provider and no database
+python -m fde_lab.deploy.idp --port 8180 &
+python -m fde_lab.deploy up --config deploy/local.toml --release r1
 ```
 
 ## Layout
 
 ```
 docs/                    discovery, architecture, synthetic data, auth bridge, tenant isolation,
-                         retrieval, PII guard, approval workflow, extraction, ETL, MCP server
+                         retrieval, PII guard, approval workflow, extraction, ETL, MCP server,
+                         deployment
+deploy/                  the deployment's configuration, local and CI; no secrets
 src/fde_lab/datagen/     generator, routing rules, access-control oracle
 src/fde_lab/auth/        token verification, role resolution, API, Keycloak realm builder
 src/fde_lab/db/          schema and policies, session handling, startup guard, Postgres store
@@ -386,6 +438,8 @@ src/fde_lab/approval/    workflow, durable store, outbox worker, claims stand-in
 src/fde_lab/extract/     simulated form and scanner, field reading, cross-checks, evaluation
 src/fde_lab/etl/         simulated platform and channel, loader, two stores, sync, reconciliation, search
 src/fde_lab/mcp/         simulated SOAP platform, read-only client, tools, MCP protocol, HTTP transport
+src/fde_lab/deploy/      configuration, state and secrets, processes, checks, install, deploy, worker,
+                         stand-in identity provider, evaluation against a naive deploy
 infra/                   Keycloak and Postgres compose file, the generated realm
 tests/                   determinism, synthetic-data guard, rules, access control
 tests/auth/              token attacks, access matrix, key rotation, real-Keycloak tests
@@ -396,6 +450,8 @@ tests/approval/          gate, decisions, escalation, process kills, audit, /app
 tests/extract/           parsers, page reading, cross-checks, form and noise, measured results
 tests/etl/               file and row checks, order, sync, reconciliation, search, process kills, results
 tests/mcp/               client, tools, access, decoding, protocol, HTTP and tokens, pressure, results
+tests/deploy/            configuration, state, processes, checks, deploys, kill drill, measured results
+tests/deploy_ci/         the deployed release against real Keycloak and Postgres (CI only)
 ```
 
 ## License

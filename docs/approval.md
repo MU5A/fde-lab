@@ -209,7 +209,8 @@ APPROVALS_DB=/tmp/approvals.db python -m fde_lab.auth
   in a server database, with row locks, and that is untested.
 - **Nothing runs the worker or the escalation on a schedule.** `deliver_pending` and
   `escalate_due` are functions; the drill and the tests call them. The deployment on Day 10 has to
-  run them.
+  run them. (Day 10: the deployed worker now runs both every interval; see
+  [deploy.md](deploy.md).)
 - **Nothing in the server submits recommendations.** The routing model arrives on Day 12. Today
   the tests and the evaluation submit them, and the API serves the queue and the decisions.
 - **Reviewers are not notified.** There is a queue to poll, no email or pager.
