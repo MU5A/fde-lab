@@ -39,7 +39,7 @@ other, which separate demos cannot.
 | 7 | Oct 22 | Document extraction from noisy scans | **Done** |
 | 8 | Oct 23 | ETL into a hybrid store | **Done** |
 | 9 | Oct 24 | MCP server over a simulated legacy system | **Done** |
-| 10 | Oct 25 | One-command deployment | Planned |
+| 10 | Oct 25 | One-command deployment | **Done** |
 | 11 | Oct 26 | Air-gapped install | Planned |
 | 12 | Oct 27 | Local quantized inference | Planned |
 | 13 | Oct 28 | Observability and customer health | Planned |
