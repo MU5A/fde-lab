@@ -394,9 +394,59 @@ No route is a denial. The system routes, and clinicians decide.
 | Real Keycloak and Postgres: access, generated password, decisions kept, schema refused | `tests/deploy_ci` (CI only) |
 | Every measured outcome in the doc, the naive deploy's included | `test_evaluate.py` |
 
+## Day 11: what exists
+
+- [`docs/airgap.md`](docs/airgap.md): the bundle, the installer, the egress guard, the traps,
+  what was measured, what I changed after seeing results, what CI proves with no network, and
+  what it does not do.
+- `python -m fde_lab.airgap bundle` builds one archive with our code, the 21 third-party
+  distributions the system runs on and nothing else (no pip, no test or lint tools), the
+  installer and checked example configuration. The same inputs give the same bytes, and the build
+  refuses if any file names the build machine's paths. **There is no image**: the bundle is the
+  Python environment an image would hold, because Docker is not run here.
+- `install.py`, standard library only, checks the digest before opening the archive, writes only
+  regular files the manifest names, creates a virtual environment without pip, runs a check in the
+  release's own interpreter, and switches `current` atomically. Running it again finds a changed,
+  added or deleted file, a removed guard or a widened policy, and rebuilds the release.
+- An egress guard, on in every Python process of the release before any of our code runs: a
+  connection, datagram or lookup outside the allow-list is refused before anything is sent. It
+  sees Python's sockets only; libpq, measured, goes around it. The control is the network, which
+  CI proves by running the install in a namespace with loopback only.
+- Measured before the guard existed: across the full Day 10 test run, every connection and lookup
+  went to loopback. Against copying the build
+  environment's site-packages, on this machine: 846 files instead of 3,978, no pip, pytest or
+  ruff, 0 files naming the build machine instead of 1,821, our code from the release instead of
+  the build checkout, and a lookup and a connection refused instead of sent.
+- Two findings changed the Day 10 deploy: a new bundle under the same release reported
+  `unchanged` while the old code kept serving, and a host refused by the policy was reported as
+  unreachable. A release now records its interpreter, and the refusal has its own name.
+- A sixth CI job, "Air-gapped install", installs and deploys inside `unshare --net` with
+  loopback only, where pip cannot download anything.
+- 235 new tests that need nothing but Python, 1,554 in the default run, and 5 in CI's air-gapped
+  job. 118 deliberate breakages: 113 caught at first, two showed code that did nothing (removed),
+  three led to new tests, and a second run caught those.
+
+### What the tests prove
+
+| Property | Test |
+|---|---|
+| A wrong digest or one changed byte writes nothing | `TestTheDigest` |
+| No hostile archive writes outside the release: `../`, links, devices, duplicates, sizes, modes, caps | `TestHostileBundles`, `TestStaging` |
+| A bundle for another Python or platform is refused at install | `test_a_bundle_built_for_another_host_is_refused` |
+| The release has no pip, runs our code from itself, and has the guard on | `TestAFreshInstall`, `TestTheCheck` |
+| A changed, planted or deleted file, a removed guard or a widened policy is found on the next run | `TestRunningItAgain` |
+| A kill at any step is repaired by running it again | `test_a_kill_at_any_step_is_repaired_by_running_it_again` |
+| Connections, datagrams, lookups and reverse lookups outside the policy are refused before sending | `test_egress.py` |
+| What the guard does not see, pinned: libpq by address, a child started with `-S` | `TestKnownGaps` |
+| Same inputs, same bytes; nothing names the build machine; only the run-time closure | `test_bundle.py` |
+| A new bundle is a new release, and a refused host is named | `test_deploy_from_bundle.py` |
+| No network at all: install and deploy work, pip cannot (CI only) | `tests/airgap_ci` |
+| Every measured outcome in the doc, the naive copy's included | `test_evaluate.py` |
+
 ## Run it
 
-Requires Python 3.11 or newer. The integration and database tests also need Docker.
+Requires Python 3.11 or newer. The integration and database tests also need Docker, and the
+air-gapped job needs Linux and `sudo` for a network namespace.
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
@@ -413,6 +463,7 @@ python -m fde_lab.extract.evaluate
 python -m fde_lab.etl.evaluate
 python -m fde_lab.mcp.evaluate
 python -m fde_lab.deploy.evaluate
+python -m fde_lab.airgap.evaluate
 REQUIRE_KEYCLOAK=1 pytest -m integration -q
 REQUIRE_POSTGRES=1 pytest -m db -q
 DATABASE_URL=postgresql://fde_app:synthetic-app@localhost:5432/fdelab python -m fde_lab.auth
@@ -420,6 +471,12 @@ DATABASE_URL=postgresql://fde_app:synthetic-app@localhost:5432/fdelab python -m 
 # Day 10: the one command, here with the stand-in identity provider and no database
 python -m fde_lab.deploy.idp --port 8180 &
 python -m fde_lab.deploy up --config deploy/local.toml --release r1
+
+# Day 11: build the offline bundle, then install it with the standard library alone
+python -m fde_lab.airgap bundle --out dist/fde-lab.tar.gz --config deploy/airgap.toml
+tar -xzf dist/fde-lab.tar.gz -C /tmp install.py
+python3 -I -S /tmp/install.py dist/fde-lab.tar.gz --prefix /tmp/fde-lab \
+  --sha256 "$(cut -d' ' -f1 dist/fde-lab.tar.gz.sha256)"
 ```
 
 ## Layout
@@ -427,8 +484,8 @@ python -m fde_lab.deploy up --config deploy/local.toml --release r1
 ```
 docs/                    discovery, architecture, synthetic data, auth bridge, tenant isolation,
                          retrieval, PII guard, approval workflow, extraction, ETL, MCP server,
-                         deployment
-deploy/                  the deployment's configuration, local and CI; no secrets
+                         deployment, air-gapped install
+deploy/                  the deployment's configuration, local, CI and air-gapped; no secrets
 src/fde_lab/datagen/     generator, routing rules, access-control oracle
 src/fde_lab/auth/        token verification, role resolution, API, Keycloak realm builder
 src/fde_lab/db/          schema and policies, session handling, startup guard, Postgres store
@@ -440,6 +497,8 @@ src/fde_lab/etl/         simulated platform and channel, loader, two stores, syn
 src/fde_lab/mcp/         simulated SOAP platform, read-only client, tools, MCP protocol, HTTP transport
 src/fde_lab/deploy/      configuration, state and secrets, processes, checks, install, deploy, worker,
                          stand-in identity provider, evaluation against a naive deploy
+src/fde_lab/airgap/      bundle builder, standalone installer, egress guard, evaluation against a
+                         naive copy of the environment
 infra/                   Keycloak and Postgres compose file, the generated realm
 tests/                   determinism, synthetic-data guard, rules, access control
 tests/auth/              token attacks, access matrix, key rotation, real-Keycloak tests
@@ -452,6 +511,8 @@ tests/etl/               file and row checks, order, sync, reconciliation, searc
 tests/mcp/               client, tools, access, decoding, protocol, HTTP and tokens, pressure, results
 tests/deploy/            configuration, state, processes, checks, deploys, kill drill, measured results
 tests/deploy_ci/         the deployed release against real Keycloak and Postgres (CI only)
+tests/airgap/            guard, bundle, installer, hostile archives, kill drill, deploy from a bundle
+tests/airgap_ci/         install and deploy in a network namespace with loopback only (CI only)
 ```
 
 ## License

@@ -73,7 +73,7 @@ sequenceDiagram
 | Hybrid store and ETL | Nightly extracts from the simulated claims platform into a relational side and a separate vector side, with reconciliation between them, see [etl.md](etl.md) | **Built (Day 8)** |
 | MCP server | Read-only tools over the simulated legacy claims platform, scoped to what the signed-in user may read, see [mcp.md](mcp.md) | **Built (Day 9)** |
 | Packaging | One-command install onto one host: candidate check, swap, rollback, a worker on a schedule, see [deploy.md](deploy.md). A cluster is not built (see its limits) | **Built (Day 10)** |
-| Air-gapped install | Offline image bundle and an enforced egress deny | Planned, Day 11 |
+| Air-gapped install | An offline bundle installed with the standard library alone, and an in-process egress guard; CI proves the install with no network, see [airgap.md](airgap.md). No images (see its limits) | **Built (Day 11)** |
 | Local inference | A quantized model serving triage on one machine | Planned, Day 12 |
 | Observability | Per-tenant cost, tokens and time saved | Planned, Day 13 |
 | Evaluation | Golden set, shadow mode, trajectory grading | Planned, Day 14 |

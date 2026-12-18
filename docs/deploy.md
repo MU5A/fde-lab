@@ -36,6 +36,10 @@ Exit code 0 means deployed or unchanged. 1 means refused or rolled back, and a r
 serves, or the state directory itself was refused before anything ran. 2 means nothing serves.
 The last line printed is JSON and never carries a secret.
 
+Since Day 11 a release's configuration also records the interpreter it runs on, resolved through
+the install's `current` link, so a new offline bundle is a new release and a rollback runs the
+earlier bundle's code (see [airgap.md](airgap.md)).
+
 The worker is the Day 6 promise kept: `deliver_pending` and `escalate_due` now run every
 `worker_interval_seconds`, and a heartbeat file names the release and pid that wrote it. The
 deploy waits for the new worker's first round before it moves the pointer.
