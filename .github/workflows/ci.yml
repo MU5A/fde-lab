@@ -159,3 +159,35 @@ jobs:
           tail -n 50 .deploy/ci/logs/*.log || true
           cat .deploy/ci/history.jsonl || true
           docker compose -f infra/compose.yaml logs --tail 100
+
+  airgap:
+    name: Air-gapped install
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # The build machine, with the network: the only step that downloads anything.
+      - name: Install
+        run: pip install -e ".[dev]"
+
+      - name: Build the bundle twice and require the same bytes
+        run: |
+          python -m fde_lab.airgap bundle --out dist/a/fde-lab.tar.gz --config deploy/airgap.toml
+          python -m fde_lab.airgap bundle --out dist/b/fde-lab.tar.gz --config deploy/airgap.toml
+          cmp dist/a/fde-lab.tar.gz dist/b/fde-lab.tar.gz
+          (cd dist/a && sha256sum -c fde-lab.tar.gz.sha256)
+
+      # A network namespace has only `lo`: no program in it can reach another host. The tests run
+      # as the runner user, not root. REQUIRE_AIRGAP makes a missing bundle a failure, not a skip.
+      - name: Install and deploy in a network namespace with loopback only
+        run: |
+          sudo unshare --net -- bash -c '
+            ip link set lo up
+            ip -brief address
+            exec sudo -u runner env PATH="$1" HOME=/home/runner REQUIRE_AIRGAP=1 \
+              AIRGAP_BUNDLE=dist/a/fde-lab.tar.gz python -m pytest -m airgap -q -p no:cacheprovider
+          ' bash "$PATH"
