@@ -200,8 +200,8 @@ as from the build environment, because the read-only `lib/` gets no bytecode cac
 The install is slow on macOS for a reason outside this code. Importing a native library that was
 just written to disk is slow the first time: in a fresh copy of a release, `import psycopg` took
 3.76 s the first time and 0.09 s the second, and `cryptography` 0.75 s then 0.04 s. Most of the
-install is the check paying that once. The CI job below
-shows the same install on Linux.
+install is the check paying that once. On Linux in CI the
+whole namespace run, install and deploy included, took 7.53 s (below).
 
 ### With no network at all (CI)
 
@@ -218,7 +218,11 @@ identical bytes (`cmp`) and a matching `sha256sum -c`. Then, in a namespace made
 - the stand-in identity provider and the Day 10 deploy run from the bundle, `deploy up` ends
   `deployed`, and both the API and the worker run on the release's own interpreter.
 
-These five run only in that job; their result is recorded after it runs.
+Result, CI run 50345017620 on commit a3a5e53 (Ubuntu runner, Python 3.12): both builds gave the
+same 12,727,520-byte archive (863 files, 21 distributions) and `sha256sum -c` passed; inside the
+namespace `ip -brief address` showed `lo` alone; all 5 tests passed in 7.53 s, which includes the
+install, the deploy and stopping it. The first push (run 50343277358) failed this job and both
+Python jobs before any of this ran, at the build; see finding 8.
 
 ## What the tests found, and what I changed after seeing results
 
