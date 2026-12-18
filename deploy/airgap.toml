@@ -1,0 +1,9 @@
+# An example for an air-gapped host, shipped inside the bundle as config/airgap.toml. It names the
+# customer's own identity provider by an internal name; the installer's --allow list must let the
+# deploy reach it (see docs/airgap.md). Holds no secret; the deploy generates its own.
+state_dir = "/var/lib/fde-lab"
+issuer = "https://keycloak.acme.internal/realms/acme"
+port = 8000
+candidate_port = 8001
+approvals = true
+worker_interval_seconds = 5

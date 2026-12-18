@@ -87,6 +87,9 @@ def run_worker(config: DeployConfig, state: State) -> None:
 
 
 def main(argv: list[str] | None = None) -> None:
+    from ..airgap.egress import require_guard
+
+    require_guard()
     args = sys.argv[1:] if argv is None else argv
     service, state_dir, release = args[0], Path(args[1]), check_release(args[2])
     state = State(state_dir)

@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import sys
 import tomllib
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
@@ -73,6 +74,11 @@ class DeployConfig:
     worker_interval_seconds: float = 2.0
     ready_timeout_seconds: float = 30.0
     database: DatabaseConfig | None = field(default=None)
+    # The interpreter the release runs on, with the folder resolved: under an installed bundle,
+    # `current/venv/bin/python` becomes `releases/<id>/venv/bin/python`. Taken from the process
+    # that reads the file, never from the file. So a new bundle is a new release, and a rollback
+    # runs the old bundle's code.
+    python: str = ""
 
     @property
     def keys_url(self) -> str:
@@ -105,6 +111,13 @@ class DeployConfig:
     def with_release(self, release: str) -> DeployConfig:
         check_release(release)
         return replace(self, release=release)
+
+
+def _interpreter(executable: str) -> str:
+    """The folder resolved, the file not: a venv's `python` is a link to the base interpreter,
+    and resolving it would leave the venv and lose the bundle's code."""
+    path = Path(executable)
+    return str(path.parent.resolve() / path.name)
 
 
 def check_release(release: object) -> str:
@@ -154,7 +167,7 @@ def parse(raw: dict, release: str, base: Path) -> DeployConfig:
     for key in ("state_dir", "issuer"):
         if key not in raw:
             raise ConfigError("missing_key", key)
-    values: dict = {"release": check_release(release)}
+    values: dict = {"release": check_release(release), "python": _interpreter(sys.executable)}
     state_dir = Path(_typed(raw, "state_dir", str))
     values["state_dir"] = (state_dir if state_dir.is_absolute() else base / state_dir).resolve()
     values["issuer"] = _url(raw, "issuer")

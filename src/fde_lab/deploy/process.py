@@ -52,8 +52,10 @@ def child_environment(admin_url_env: str | None = None) -> dict[str, str]:
     return env
 
 
-def command(service: str, state: State, release: str, port: int | None) -> list[str]:
-    argv = [sys.executable, "-m", LAUNCHER, service, str(state.root), release]
+def command(
+    service: str, state: State, release: str, port: int | None, python: str = ""
+) -> list[str]:
+    argv = [python or sys.executable, "-m", LAUNCHER, service, str(state.root), release]
     if port is not None:
         argv.append(str(port))
     return argv
@@ -67,12 +69,13 @@ def start(
     *,
     slot: str = "live",
     admin_url_env: str | None = None,
+    python: str = "",
 ) -> Started:
     """Start a service and record its pid before anything else can go wrong."""
     log_path = state.log(f"{service}-{slot}" if slot != "live" else service, release)
     with open(log_path, "ab") as log:
         popen = subprocess.Popen(
-            command(service, state, release, port),
+            command(service, state, release, port, python),
             stdin=subprocess.DEVNULL,
             stdout=log,
             stderr=subprocess.STDOUT,

@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 
+from ..airgap.egress import EgressDenied
 from ..auth.realm import API_CLIENT, password_for
 from ..datagen.acl import can_read_request
 from .config import DeployConfig
@@ -69,6 +70,14 @@ def http(
 # -- preflight --------------------------------------------------------------------------------
 
 
+def _unreachable(what: str, exc: BaseException) -> str:
+    """On an air-gapped host, "unreachable" because the egress policy refused it is a different
+    fix from a server that is down: the operator adds the host to `--allow`, not a ticket."""
+    if isinstance(exc, EgressDenied) or isinstance(getattr(exc, "reason", None), EgressDenied):
+        return f"{what}_blocked_by_egress_policy"
+    return f"{what}_unreachable"
+
+
 def identity_provider(config: DeployConfig) -> None:
     """The issuer must answer, name itself exactly as configured, and publish a signing key.
 
@@ -78,7 +87,7 @@ def identity_provider(config: DeployConfig) -> None:
     try:
         status, body = http("GET", f"{config.issuer}/.well-known/openid-configuration")
     except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
-        raise CheckFailed("issuer_unreachable", type(exc).__name__) from exc
+        raise CheckFailed(_unreachable("issuer", exc), type(exc).__name__) from exc
     if status != 200 or not isinstance(body, dict):
         raise CheckFailed("issuer_unreachable", f"status {status}")
     if body.get("issuer") != config.issuer:
@@ -86,7 +95,7 @@ def identity_provider(config: DeployConfig) -> None:
     try:
         status, keys = http("GET", config.keys_url)
     except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
-        raise CheckFailed("keys_unreachable", type(exc).__name__) from exc
+        raise CheckFailed(_unreachable("keys", exc), type(exc).__name__) from exc
     usable = [
         k
         for k in (keys or {}).get("keys", [])

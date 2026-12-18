@@ -10,12 +10,14 @@ import argparse
 import json
 import sys
 
+from ..airgap.egress import require_guard
 from .config import ConfigError, load
 from .deploy import DeployError, down, status, up
 from .state import StateError
 
 
 def main(argv: list[str] | None = None) -> int:
+    require_guard()
     parser = argparse.ArgumentParser(prog="python -m fde_lab.deploy")
     parser.add_argument("command", choices=("up", "status", "down"))
     parser.add_argument("--config", required=True)

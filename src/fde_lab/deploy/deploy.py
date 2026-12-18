@@ -114,7 +114,9 @@ def _start_api(config: DeployConfig, state: State, port: int, slot: str) -> floa
     """Start the API, wait until it answers as this release, smoke-test it. Returns when it
     first answered (monotonic), which is when users could reach it again."""
     admin_env = config.database.admin_url_env if config.database else None
-    started = process.start("api", state, config.release, port, slot=slot, admin_url_env=admin_env)
+    started = process.start(
+        "api", state, config.release, port, slot=slot, admin_url_env=admin_env, python=config.python
+    )
     try:
         wait_ready(config, started, port)
         ready_at = time.monotonic()
@@ -129,7 +131,9 @@ def _start_worker(config: DeployConfig, state: State) -> None:
     if not config.approvals:
         return
     admin_env = config.database.admin_url_env if config.database else None
-    started = process.start("worker", state, config.release, None, admin_url_env=admin_env)
+    started = process.start(
+        "worker", state, config.release, None, admin_url_env=admin_env, python=config.python
+    )
     try:
         wait_heartbeat(config, state.heartbeat(), started)
     except CheckFailed:
