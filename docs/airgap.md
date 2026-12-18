@@ -52,7 +52,8 @@ flowchart LR
   their files, our package, the installer and checked example configuration into a tar.gz whose
   manifest lists every file with size, sha256 and mode. Members are sorted and carry a fixed time,
   owner and mode, and the gzip header has no time or name, so the same inputs give the same bytes.
-  It refuses to build if any file contains the build machine's home or environment paths, if a
+  It refuses to build if any file contains our checkout's, the build environment's or the base
+  interpreter's path (each holds the home folder on a person's machine), if a
   configuration holds a secret, or if the manifest is one the installer would refuse.
 - `airgap/install.py`: the installer. Standard library only (an AST test and running it with
   `python -I -S` prove it). The digest is checked before the archive is opened. The archive is
@@ -259,11 +260,24 @@ These five run only in that job; their result is recorded after it runs.
    they now use level 1. Tests that need an installed release copy one installed once (a release
    is relocatable) instead of installing again.
 
+8. **CI refused every bundle, and the cause was my marker, not a leak.** The first push failed
+   in both Python jobs and the air-gapped job with `build_path_in_bundle` on
+   `pydantic_core-2.50.5.dist-info/sboms/pydantic-core.cyclonedx.json`. CI installs the newest
+   versions, and pydantic-core 2.50.5 (2.50.1 here) ships an SBOM. My markers were the home
+   folder, the environment and the base interpreter. On a runner the home folder is
+   `/home/runner`, and I expect the SBOM names its own build folder under the same home on
+   pydantic's runners; the log does not show which marker matched, so that part is my reading.
+   The home folder alone says nothing about who built a bundle there. The markers are now our
+   checkout, the environment and the base interpreter, which on this machine each contain the
+   home folder, so the count above (1,821 for the naive copy, 0 for the bundle) is unchanged,
+   rechecked after the change. A test now requires that another machine's build folder under a
+   home is not a leak. Nothing in the bundle changed for this; the build is no longer refused.
+
 ## Tests and mutation check
 
-235 new tests that need nothing but Python, so they run in both Python jobs: 92 for the guard,
-17 for the bundle, 107 for the installer, 13 for the deploy from a bundle and 6 for the
-evaluation. The default run is now 1,554 tests. Five more in `tests/airgap_ci` run only in the
+236 new tests that need nothing but Python, so they run in both Python jobs: 92 for the guard,
+18 for the bundle, 107 for the installer, 13 for the deploy from a bundle and 6 for the
+evaluation. The default run is now 1,555 tests. Five more in `tests/airgap_ci` run only in the
 "Air-gapped install" job, inside the namespace. No Day 10 test changed.
 
 I broke the code in 118 ways and required the chosen tests to fail for each: in the guard, the
@@ -293,7 +307,9 @@ strip, which `ipaddress` already ignores, and a `__pycache__` filter the `.pyc` 
 covers), and I removed it. Three were missing tests: two parts of the name check (`..` and the
 255-character limit) were held only by later defences, so a test of the name check on its own
 was added, and nothing made the release's check itself crash, so a bundle whose guard module
-raises on import now must be refused. A second run of those three caught all of them. After
+raises on import now must be refused. A second run of those three caught all of them. After CI's finding 8 I mutated the changed
+marker list twice more (without the checkout, without the base interpreter) and once the other
+way (with `/home/runner` added); all three were caught, 121 in all. After
 every run each source file was byte for byte what it was before.
 
 ## Run it

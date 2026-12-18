@@ -97,14 +97,24 @@ def test_the_digest_file_is_what_sha256sum_reads(bundle):
 
 def test_nothing_in_the_bundle_names_the_build_machine(bundle):
     needles = [p.encode() for p in bundler.build_paths()]
-    assert str(Path.home()) in bundler.build_paths()
+    assert str(REPO) in bundler.build_paths() and sys.prefix in bundler.build_paths()
     assert [m[0].name for m in bundle.members() if any(n in m[1] for n in needles)] == []
 
 
 def test_a_file_naming_the_build_machine_is_found():
-    home = str(Path.home()).encode()
-    members = [Member("lib/a.py", b"x = 1\n", 0o644), Member("lib/b.pth", home + b"/src\n", 0o644)]
-    assert leaks(members) == ["lib/b.pth"]
+    checkout = str(REPO).encode()
+    members = [
+        Member("lib/a.py", b"x = 1\n", 0o644),
+        Member("lib/b.pth", checkout + b"/src\n", 0o644),
+        Member("lib/c.pyc", b"\x00" + sys.base_prefix.encode() + b"/lib", 0o644),
+    ]
+    assert leaks(members) == ["lib/b.pth", "lib/c.pyc"]
+
+
+def test_another_machines_build_folder_is_not_a_leak():
+    # What a wheel built on someone else's CI runner carries, e.g. in its SBOM.
+    members = [Member("lib/x.json", b"path+file:///home/runner/work/other/other", 0o644)]
+    assert leaks(members) == []
 
 
 def test_the_build_refuses_a_bundle_that_would_name_the_build_machine(monkeypatch, tmp_path):

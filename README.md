@@ -422,9 +422,10 @@ No route is a denial. The system routes, and clinicians decide.
   unreachable. A release now records its interpreter, and the refusal has its own name.
 - A sixth CI job, "Air-gapped install", installs and deploys inside `unshare --net` with
   loopback only, where pip cannot download anything.
-- 235 new tests that need nothing but Python, 1,554 in the default run, and 5 in CI's air-gapped
-  job. 118 deliberate breakages: 113 caught at first, two showed code that did nothing (removed),
-  three led to new tests, and a second run caught those.
+- 236 new tests that need nothing but Python, 1,555 in the default run, and 5 in CI's air-gapped
+  job. 121 deliberate breakages: of the first 118, 113 caught at first, two showed code that did
+  nothing (removed), three led to new tests, and a second run caught those; three more after a CI
+  finding, all caught.
 
 ### What the tests prove
 

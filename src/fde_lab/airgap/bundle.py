@@ -158,8 +158,18 @@ def collect(configs: list[Path]) -> tuple[list[Member], list[dict]]:
 
 
 def build_paths() -> list[str]:
-    """Strings that would tie the bundle to this machine or name the person who built it."""
-    paths = {str(Path.home()), sys.prefix, sys.base_prefix}
+    """Paths that would tie the bundle to this machine: our checkout, the environment it is built
+    from and the base interpreter. These are what bytecode, editable installs and install
+    records carry, and on a person's machine each holds their home folder and so their name.
+
+    The home folder alone is not a marker: on a CI runner it is `/home/runner`, which is where
+    many third-party wheels are built too. With it as a marker, CI refused every bundle over
+    pydantic-core 2.50.5's SBOM (see docs/airgap.md, finding 8).
+    """
+    import fde_lab
+
+    checkout = Path(fde_lab.__file__).resolve().parents[2]
+    paths = {str(checkout), sys.prefix, sys.base_prefix}
     return sorted(p for p in paths if len(p) > 4)
 
 
