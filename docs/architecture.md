@@ -74,7 +74,7 @@ sequenceDiagram
 | MCP server | Read-only tools over the simulated legacy claims platform, scoped to what the signed-in user may read, see [mcp.md](mcp.md) | **Built (Day 9)** |
 | Packaging | One-command install onto one host: candidate check, swap, rollback, a worker on a schedule, see [deploy.md](deploy.md). A cluster is not built (see its limits) | **Built (Day 10)** |
 | Air-gapped install | An offline bundle installed with the standard library alone, and an in-process egress guard; CI proves the install with no network, see [airgap.md](airgap.md). No images (see its limits) | **Built (Day 11)** |
-| Local inference | A quantized model serving triage on one machine | Planned, Day 12 |
+| Local inference | A 4-bit quantized model on loopback reads the masked note; code checks its answers and applies the rules, see [inference.md](inference.md). Not wired into the deployment (see its limits) | **Built (Day 12)** |
 | Observability | Per-tenant cost, tokens and time saved | Planned, Day 13 |
 | Evaluation | Golden set, shadow mode, trajectory grading | Planned, Day 14 |
 | Handoff | Runbook, admin interface, chaos test, case study | Planned, Day 15 |

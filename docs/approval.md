@@ -213,6 +213,8 @@ APPROVALS_DB=/tmp/approvals.db python -m fde_lab.auth
   [deploy.md](deploy.md).)
 - **Nothing in the server submits recommendations.** The routing model arrives on Day 12. Today
   the tests and the evaluation submit them, and the API serves the queue and the decisions.
+  (Day 12: triage with a local model now produces them, see [inference.md](inference.md); the
+  server still does not call it.)
 - **Reviewers are not notified.** There is a queue to poll, no email or pager.
 - **The event log is append-only, not tamper-evident.** The triggers stop the application; the
   database owner can drop them, and one audit test does exactly that to plant damage. A hash chain

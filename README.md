@@ -444,6 +444,46 @@ No route is a denial. The system routes, and clinicians decide.
 | No network at all: install and deploy work, pip cannot (CI only) | `tests/airgap_ci` |
 | Every measured outcome in the doc, the naive copy's included | `test_evaluate.py` |
 
+## Day 12: what exists
+
+- [`docs/inference.md`](docs/inference.md): the model, how a request moves, the design, the traps,
+  how the design got here on the development split, the held-out result and why it is less
+  impressive than it looks, and what it does not do.
+- Triage with a 4-bit quantized model on this machine: `qwen2.5:0.5b`, Q4_K_M, served by Ollama on
+  `127.0.0.1`. It was already on the machine; nothing was downloaded. The model reads the masked
+  note and answers four questions (treatment length as written, red flag, documents status). Code
+  checks each answer against the note, converts weeks to days, and applies the gold rules with the
+  system of record's facts. The Day 6 gate is unchanged.
+- The model is not called when the record decides (437 of the 1,200 held-out requests), the
+  client reaches loopback addresses only, and every failure or unchecked answer goes to a person.
+- Measured once on 1,200 held-out synthetic requests: 988 got the gold route and reason, 212 went
+  to a person, and 0 got a wrong route. Nothing finished by rule against the gold label. Most of
+  that is the checks, not the model's reading: on these templated notes a keyword rule would get
+  the documents status right. Median 0.466 s per model call on an Apple M3.
+- Four changes came from measurements on the development split: the model stopped copying
+  sentences (224 of 300 rejected), the documents status is grounded (10 requests with documents to
+  follow were approved), an urgent request needs a red flag from the model or a person (two missed
+  red flags were approved), and the model is skipped when its answer cannot matter. One more
+  finding, made on the test split, is recorded and not changed.
+- Every reply is recorded (136 KB), so CI recomputes every count with no model.
+- 89 new tests that need nothing but Python, 1,644 in the default run, and 2 that need the
+  local model. 39 deliberate breakages: 37 caught at first, one survived and led to a new test,
+  one did not apply; a second run caught all 39.
+
+### What the tests prove
+
+| Property | Test |
+|---|---|
+| The client reaches only literal loopback addresses, ignores proxy variables and never follows a redirect | `TestOnlyLoopback`, `test_proxy_settings_in_the_environment_are_ignored`, `test_a_redirect_is_not_followed` |
+| A model that is down, slow or returns junk sends the request to a person | `TestChat`, `test_a_model_that_is_down` |
+| A length, unit or documents status not stated in the note is refused | `TestTheModelCannotInventALength`, `TestTheDocumentsStatusMustBeStated` |
+| The model's "no red flag" never clears an urgent request | `TestUrgentRequests` |
+| The model sees no identifier from any of the 1,500 notes | `test_no_identifier_of_any_note_reaches_the_model` |
+| A perfect reader gives the gold route for all but the 55 urgent requests held by design | `test_a_model_that_reads_every_note_right_gives_every_gold_route` |
+| The model is never asked when the record decides | `test_the_model_is_not_asked_when_the_record_decides` |
+| Every count in the doc, from the recorded replies of the real model | `test_evaluate.py` |
+| The served model is the recorded one and replies byte for byte as recorded (local only) | `test_live_model.py` |
+
 ## Run it
 
 Requires Python 3.11 or newer. The integration and database tests also need Docker, and the
@@ -465,6 +505,7 @@ python -m fde_lab.etl.evaluate
 python -m fde_lab.mcp.evaluate
 python -m fde_lab.deploy.evaluate
 python -m fde_lab.airgap.evaluate
+python -m fde_lab.inference.evaluate --replay tests/inference/data/qwen2.5-0.5b-q4km-test.jsonl
 REQUIRE_KEYCLOAK=1 pytest -m integration -q
 REQUIRE_POSTGRES=1 pytest -m db -q
 DATABASE_URL=postgresql://fde_app:synthetic-app@localhost:5432/fdelab python -m fde_lab.auth
@@ -478,6 +519,10 @@ python -m fde_lab.airgap bundle --out dist/fde-lab.tar.gz --config deploy/airgap
 tar -xzf dist/fde-lab.tar.gz -C /tmp install.py
 python3 -I -S /tmp/install.py dist/fde-lab.tar.gz --prefix /tmp/fde-lab \
   --sha256 "$(cut -d' ' -f1 dist/fde-lab.tar.gz.sha256)"
+
+# Day 12: with qwen2.5:0.5b served by Ollama on 127.0.0.1:11434
+REQUIRE_MODEL=1 pytest -m model -q
+python -m fde_lab.inference.evaluate --split dev
 ```
 
 ## Layout
@@ -485,7 +530,7 @@ python3 -I -S /tmp/install.py dist/fde-lab.tar.gz --prefix /tmp/fde-lab \
 ```
 docs/                    discovery, architecture, synthetic data, auth bridge, tenant isolation,
                          retrieval, PII guard, approval workflow, extraction, ETL, MCP server,
-                         deployment, air-gapped install
+                         deployment, air-gapped install, local inference
 deploy/                  the deployment's configuration, local, CI and air-gapped; no secrets
 src/fde_lab/datagen/     generator, routing rules, access-control oracle
 src/fde_lab/auth/        token verification, role resolution, API, Keycloak realm builder
@@ -500,6 +545,7 @@ src/fde_lab/deploy/      configuration, state and secrets, processes, checks, in
                          stand-in identity provider, evaluation against a naive deploy
 src/fde_lab/airgap/      bundle builder, standalone installer, egress guard, evaluation against a
                          naive copy of the environment
+src/fde_lab/inference/   loopback-only model client, questions and checks, triage, evaluation
 infra/                   Keycloak and Postgres compose file, the generated realm
 tests/                   determinism, synthetic-data guard, rules, access control
 tests/auth/              token attacks, access matrix, key rotation, real-Keycloak tests
@@ -514,6 +560,7 @@ tests/deploy/            configuration, state, processes, checks, deploys, kill 
 tests/deploy_ci/         the deployed release against real Keycloak and Postgres (CI only)
 tests/airgap/            guard, bundle, installer, hostile archives, kill drill, deploy from a bundle
 tests/airgap_ci/         install and deploy in a network namespace with loopback only (CI only)
+tests/inference/         client over loopback, hostile answers, triage, replayed results, live model
 ```
 
 ## License
