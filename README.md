@@ -484,6 +484,43 @@ No route is a denial. The system routes, and clinicians decide.
 | Every count in the doc, from the recorded replies of the real model | `test_evaluate.py` |
 | The served model is the recorded one and replies byte for byte as recorded (local only) | `test_live_model.py` |
 
+## Day 13: what exists
+
+- [`docs/observability.md`](docs/observability.md): the signals, the traps, what was measured on
+  synthetic data, what I changed after seeing results, and what it does not do.
+- Health per tenant from ten signals, comparing the workflow's own records with telemetry, so
+  telemetry that stops is a finding. "Not enough data" is a status of its own and never becomes
+  `ok`. Served at `GET /ops/health` and by a command with an exit code for cron.
+- Telemetry that holds times, counts and values from closed lists: no note, no name, no path. A
+  failed write never fails a request, and the loss is counted.
+- Measured on nine planted faults, with synthetic requests, the Day 12 model's recorded answers
+  and simulated times and reviewers: a naive averaged dashboard says `ok` for seven of them. This
+  module names the region in all nine and raises nothing on the healthy run. I wrote both the
+  faults and the signals, so this is not a detection rate.
+- The Day 1 plan's no-go rule, overrides above a third in the first fortnight, needs a minimum
+  sample it does not state: on five decisions it condemns a region where reviewers really override
+  20 percent one time in four. Two of three regions had fewer than ten decisions to judge.
+- Time saved is credited for 276 of 1,200 requests, the ones approved by rule because the model
+  read the note. Hours and money appear only when someone supplies the assumptions. The Day 12
+  recording kept no token counts, so tokens are reported as not measured.
+- 107 new tests that need nothing but Python, 1,751 in the default run. 89 deliberate breakages: 86
+  caught at first, three survived and led to new tests, and a second run caught those.
+
+### What the tests prove
+
+| Property | Test |
+|---|---|
+| Each planted fault is named, in its own region, and a healthy run raises nothing | `test_each_planted_fault`, `test_a_healthy_deployment_raises_nothing` |
+| No note, name, reply or path reaches telemetry | `TestWhatARowCanHold`, `test_the_route_is_kept_and_the_path_is_not` |
+| A failed telemetry write changes no answer, and the loss is counted | `TestAWriteThatFails`, `test_telemetry_that_cannot_be_written_changes_no_answer` |
+| Silence and missing records are never healthy | `TestTraffic`, `test_no_records_is_not_healthy_and_creates_nothing` |
+| Every limit, at its edge | `test_health.py` |
+| A reviewer sees their region and no hint of another | `TestWhoSeesWhat`, `TestOpsHealth` |
+| Only the model's own approvals are credited, once each | `TestWhatTheModelIsCreditedWith` |
+| Cost shares add up to the cent, and unmeasured tokens are not zero | `TestAllocate`, `TestTokens` |
+| A real deployment reports a dead worker and deletes old telemetry | `tests/deploy/test_observe.py` |
+| Every measured number in the doc except the write timings | `test_evaluate.py` |
+
 ## Run it
 
 Requires Python 3.11 or newer. The integration and database tests also need Docker, and the
@@ -523,6 +560,10 @@ python3 -I -S /tmp/install.py dist/fde-lab.tar.gz --prefix /tmp/fde-lab \
 # Day 12: with qwen2.5:0.5b served by Ollama on 127.0.0.1:11434
 REQUIRE_MODEL=1 pytest -m model -q
 python -m fde_lab.inference.evaluate --split dev
+
+# Day 13: the health of the Day 10 deployment, then the planted faults
+python -m fde_lab.observe health --config deploy/local.toml
+python -m fde_lab.observe.evaluate --replay tests/inference/data/qwen2.5-0.5b-q4km-test.jsonl
 ```
 
 ## Layout
@@ -530,7 +571,7 @@ python -m fde_lab.inference.evaluate --split dev
 ```
 docs/                    discovery, architecture, synthetic data, auth bridge, tenant isolation,
                          retrieval, PII guard, approval workflow, extraction, ETL, MCP server,
-                         deployment, air-gapped install, local inference
+                         deployment, air-gapped install, local inference, observability
 deploy/                  the deployment's configuration, local, CI and air-gapped; no secrets
 src/fde_lab/datagen/     generator, routing rules, access-control oracle
 src/fde_lab/auth/        token verification, role resolution, API, Keycloak realm builder
@@ -546,6 +587,7 @@ src/fde_lab/deploy/      configuration, state and secrets, processes, checks, in
 src/fde_lab/airgap/      bundle builder, standalone installer, egress guard, evaluation against a
                          naive copy of the environment
 src/fde_lab/inference/   loopback-only model client, questions and checks, triage, evaluation
+src/fde_lab/observe/     telemetry, health per tenant, usage and value, planted-fault evaluation
 infra/                   Keycloak and Postgres compose file, the generated realm
 tests/                   determinism, synthetic-data guard, rules, access control
 tests/auth/              token attacks, access matrix, key rotation, real-Keycloak tests
@@ -561,6 +603,7 @@ tests/deploy_ci/         the deployed release against real Keycloak and Postgres
 tests/airgap/            guard, bundle, installer, hostile archives, kill drill, deploy from a bundle
 tests/airgap_ci/         install and deploy in a network namespace with loopback only (CI only)
 tests/inference/         client over loopback, hostile answers, triage, replayed results, live model
+tests/observe/           telemetry, signals at their limits, value, /ops/health, measured results
 ```
 
 ## License

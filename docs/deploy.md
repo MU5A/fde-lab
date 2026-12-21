@@ -209,8 +209,9 @@ alone.
   code would need two installed versions side by side, and nothing here builds or pins them.
 - **No schema migrations.** One schema version. `install` creates or keeps; a change to a table
   under a running release, the expand-and-contract problem, is not solved here.
-- **Nothing supervises the processes.** No restart on crash, no log rotation, no alert. Day 13 is
-  observability.
+- **Nothing supervises the processes.** No restart on crash, no log rotation, no alert. (Day 13:
+  health and a stopped worker can now be read from `/ops/health` or a command, see
+  [observability.md](observability.md). Still nothing restarts them or tells anyone.)
 - **The approvals store is still SQLite on the host** (a Day 6 limit), and the claims ledger is
   the Day 6 stand-in. The worker's escalation runs on the host's clock.
 - **The smoke test uses the password grant** with synthetic passwords. A real identity provider
