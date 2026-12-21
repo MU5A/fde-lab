@@ -15,10 +15,13 @@ import signal
 import sys
 import threading
 import time
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from .config import DeployConfig, check_release
 from .state import State, write_atomic
+
+TELEMETRY_KEPT = timedelta(days=90)
 
 
 def app_database_url(config: DeployConfig, password: str) -> str:
@@ -37,9 +40,12 @@ def api_environment(config: DeployConfig, state: State) -> dict[str, str]:
         "OIDC_JWKS_URL": config.keys_url,
         "SEED": str(config.seed),
         "RELEASE_ID": config.release,
+        "TELEMETRY_DB": str(state.telemetry_db),
     }
     if config.approvals:
         env["APPROVALS_DB"] = str(state.approvals_db)
+        env["OPS_STATE_DIR"] = str(state.root)
+        env["OPS_WORKER_INTERVAL"] = str(config.worker_interval_seconds)
     if config.database is not None:
         env["DATABASE_URL"] = app_database_url(config, state.secrets()["db_app_password"])
     return env
@@ -63,15 +69,18 @@ def run_worker(config: DeployConfig, state: State) -> None:
     from ..approval.claims import ClaimsLedger
     from ..approval.worker import deliver_pending
     from ..auth.__main__ import approval_service
+    from ..observe.telemetry import Telemetry
 
     stop = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stop.set())
     service = approval_service(str(state.approvals_db), config.seed)
     ledger = ClaimsLedger(state.ledger_db)
+    telemetry = Telemetry(state.telemetry_db)
     delivered = escalated = 0
     while True:
         delivered += deliver_pending(service.store, ledger.receive)
         escalated += len(service.escalate_due())
+        telemetry.prune(datetime.now(UTC) - TELEMETRY_KEPT)
         write_atomic(
             state.heartbeat(),
             {

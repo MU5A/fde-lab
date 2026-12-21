@@ -14,18 +14,23 @@ two cases can no longer be told apart and the limit is closed.
 from __future__ import annotations
 
 import logging
+import sqlite3
 import tempfile
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Protocol
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..approval.workflow import ApprovalService, NotAllowed, NotFound, WorkflowError
 from ..datagen import generate_all
 from ..datagen.acl import can_read, can_read_request
+from ..observe.health import NotPermitted, visible
+from ..observe.middleware import HttpTelemetry
+from ..observe.telemetry import Telemetry
 from ..pii.proxy import PiiBlocked
 from ..retrieval.assistant import Assistant
 from ..retrieval.guard import PermissionLeak
@@ -108,23 +113,30 @@ def create_app(
     assistant: Assistant | None = None,
     approvals: ApprovalService | None = None,
     release: str | None = None,
+    telemetry: Telemetry | None = None,
+    health: Callable[[], dict] | None = None,
 ) -> FastAPI:
     app = FastAPI(title="fde-lab auth bridge")
+    if telemetry is not None:
+        app.add_middleware(HttpTelemetry, telemetry=telemetry)
     bearer = HTTPBearer(auto_error=False)
 
     def current_user(
+        request: Request,
         credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
     ) -> Identity:
         if credentials is None:
             raise HTTPException(401, "missing_token", headers={"WWW-Authenticate": "Bearer"})
         try:
-            return verifier.identity(credentials.credentials)
+            user = verifier.identity(credentials.credentials)
         except TokenError as exc:
             raise HTTPException(401, exc.code, headers={"WWW-Authenticate": "Bearer"}) from exc
         except RoleError as exc:
             raise HTTPException(403, exc.code) from exc
         except KeyServiceUnavailable as exc:
             raise HTTPException(503, "identity_provider_unavailable") from exc
+        request.state.tenant = user.region  # for telemetry: the region, never who the caller is
+        return user
 
     @app.get("/healthz")
     def healthz() -> dict:
@@ -208,6 +220,20 @@ def create_app(
                     for s in answer.sources
                 ],
             }
+
+    if health is not None:
+
+        @app.get("/ops/health")
+        def ops_health(user: Identity = Depends(current_user)) -> dict:
+            if user.role not in ("admin", "medical_director", "reviewer"):
+                raise HTTPException(403, "forbidden")
+            try:
+                return visible(health(), user.role, user.region)
+            except NotPermitted as exc:
+                raise HTTPException(403, "forbidden") from exc
+            except (sqlite3.Error, OSError) as exc:
+                log.error("health records could not be read: %s", type(exc).__name__)
+                raise HTTPException(503, "health_unavailable") from exc
 
     if approvals is not None:
 

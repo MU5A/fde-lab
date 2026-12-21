@@ -4,7 +4,7 @@
       current.json           the release that serves, replaced atomically, never edited in place
       releases/<id>.json     each release's configuration, so a rollback can start it again
       run/<service>.json     the process a service runs as: pid, release, port
-      data/                  approvals and the simulated claims ledger; no release owns these
+      data/                  approvals, telemetry, the simulated claims ledger; no release owns them
       logs/                  one log per service and release; carries no secret
       history.jsonl          one line per deploy: release, outcome, code, timings
       secrets.json           generated once, owner-only, refused if anyone else can read it
@@ -76,6 +76,10 @@ class State:
     @property
     def ledger_db(self) -> Path:
         return self.data / "claims-ledger.sqlite"
+
+    @property
+    def telemetry_db(self) -> Path:
+        return self.data / "telemetry.sqlite"
 
     def log(self, service: str, release: str) -> Path:
         return self.root / "logs" / f"{service}-{release}.log"

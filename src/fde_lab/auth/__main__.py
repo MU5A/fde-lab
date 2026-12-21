@@ -7,6 +7,9 @@ Environment:
   DATABASE_URL   Postgres connection as the fde_app role. Unset means the in-memory store, and
                  /search and /ask are only served when this is set.
   APPROVALS_DB   SQLite file for the approval workflow. Unset means /approvals is not served.
+  TELEMETRY_DB   SQLite file for request timings. Unset means none are kept.
+  OPS_STATE_DIR  the deployment's state directory. Set, with OPS_WORKER_INTERVAL (seconds), it
+                 serves /ops/health from the records there.
   HOST, PORT     bind address (default: 127.0.0.1:8000)
   RELEASE_ID     reported by /healthz, so a deploy can tell its own process from another
 """
@@ -17,6 +20,7 @@ import os
 
 import uvicorn
 
+from ..observe.telemetry import Telemetry
 from .app import Store, create_app
 from .tokens import TokenVerifier, jwks_key_resolver
 
@@ -56,6 +60,18 @@ def approval_service(path: str, seed: int):
     return ApprovalService(ApprovalStore(path), lookup.get)
 
 
+def ops_health(state_dir: str, worker_interval: float):
+    """The health report of the deployment this process belongs to, read when asked."""
+    from datetime import UTC, datetime
+    from pathlib import Path
+
+    from ..deploy.state import State
+    from ..observe.__main__ import read_health
+
+    state = State(Path(state_dir))
+    return lambda: read_health(state, worker_interval, datetime.now(UTC))
+
+
 def build_app():
     issuer = os.environ.get("OIDC_ISSUER", "http://localhost:8080/realms/acme")
     audience = os.environ.get("OIDC_AUDIENCE", "fde-lab-api")
@@ -65,6 +81,17 @@ def build_app():
     approvals_db = os.environ.get("APPROVALS_DB")
     approvals = approval_service(approvals_db, seed) if approvals_db else None
     release = os.environ.get("RELEASE_ID") or None
+    telemetry_db = os.environ.get("TELEMETRY_DB")
+    telemetry = Telemetry(telemetry_db) if telemetry_db else None
+    state_dir = os.environ.get("OPS_STATE_DIR")
+    interval = float(os.environ.get("OPS_WORKER_INTERVAL", "2"))
+    health = ops_health(state_dir, interval) if state_dir else None
+    extras = {
+        "approvals": approvals,
+        "release": release,
+        "telemetry": telemetry,
+        "health": health,
+    }
     database_url = os.environ.get("DATABASE_URL")
     if database_url:
         from ..db.session import make_pool
@@ -75,8 +102,8 @@ def build_app():
         model = guarded_model(seed)
         pool = make_pool(database_url)
         assistant = Assistant(PgRetriever(pool), model)
-        return create_app(verifier, PgStore(pool), assistant, approvals, release)
-    return create_app(verifier, Store.generate(seed), approvals=approvals, release=release)
+        return create_app(verifier, PgStore(pool), assistant, **extras)
+    return create_app(verifier, Store.generate(seed), **extras)
 
 
 def main() -> None:

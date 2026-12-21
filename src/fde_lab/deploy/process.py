@@ -19,7 +19,16 @@ from .state import State
 
 LAUNCHER = "fde_lab.deploy.serve"
 # Variables a deployed process must not inherit from the shell that ran the deploy.
-SCRUBBED_PREFIXES = ("DATABASE_", "DEPLOY_", "PG", "OIDC_", "APPROVALS_DB", "RELEASE_ID")
+SCRUBBED_PREFIXES = (
+    "DATABASE_",
+    "DEPLOY_",
+    "PG",
+    "OIDC_",
+    "APPROVALS_DB",
+    "RELEASE_ID",
+    "TELEMETRY_DB",
+    "OPS_",
+)
 
 
 @dataclass
