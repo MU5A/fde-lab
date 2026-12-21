@@ -80,6 +80,7 @@ class Outcome:
     eval_count: int = 0
     eval_ns: int = 0
     model_called: bool = True
+    prompt_count: int = 0
 
 
 def _route(record: RecordFacts, facts: NoteFacts):
@@ -167,6 +168,7 @@ class Triage:
                 seconds=seconds,
                 eval_count=reply.eval_count,
                 eval_ns=reply.eval_ns,
+                prompt_count=reply.prompt_count,
             )
         return Outcome(
             request_id,
@@ -177,4 +179,5 @@ class Triage:
             seconds,
             reply.eval_count,
             reply.eval_ns,
+            prompt_count=reply.prompt_count,
         )

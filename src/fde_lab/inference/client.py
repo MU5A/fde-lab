@@ -41,6 +41,7 @@ class Reply:
     eval_count: int = 0  # tokens generated
     eval_ns: int = 0  # time spent generating them
     total_ns: int = 0  # time the server spent on the whole call
+    prompt_count: int = 0  # tokens read; 0 when the server did not say
 
 
 def check_loopback(url: str) -> str:
@@ -122,6 +123,7 @@ class OllamaClient:
             _int(data.get("eval_count")),
             _int(data.get("eval_duration")),
             _int(data.get("total_duration")),
+            _int(data.get("prompt_eval_count")),
         )
 
     def describe(self) -> dict:
