@@ -15,3 +15,7 @@ STUCK.md
 
 # A deployment's state: secrets, logs, data. Never committed.
 .deploy/
+
+# Day 14 labels while a person is still working on them. Finished labels are committed under tests/.
+labels-in-progress.jsonl
+labels-in-progress.jsonl.tmp
