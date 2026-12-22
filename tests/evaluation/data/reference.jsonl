@@ -1,0 +1,20 @@
+{"case_id": "C01", "note_sha256": "003835a3f687f76168cba2801e64a9f4165890bd5e4775f9d2e91e4203593954", "treatment": "not stated", "red_flag": "no", "documents": "to follow", "comment": ""}
+{"case_id": "C02", "note_sha256": "9aeacd15df0c71e4190869923b1a1d808b2ce03492a1380262a81b0bd25ed338", "treatment": "7 weeks", "red_flag": "no", "documents": "attached", "comment": ""}
+{"case_id": "C03", "note_sha256": "bca397b23ff076e471dc44910448755cfbb6f86e8f8bf87310f5dc1e18e073f9", "treatment": "8 days", "red_flag": "yes", "documents": "attached", "comment": ""}
+{"case_id": "C04", "note_sha256": "627196aad8656ef04a34767c180df86ee1af2b99f724a763be2f95c2ca832e50", "treatment": "3 days", "red_flag": "no", "documents": "attached", "comment": ""}
+{"case_id": "C05", "note_sha256": "3867521b188e92779c68bba5fb60514456b694f4285e6f99793d6e5373dec967", "treatment": "not stated", "red_flag": "no", "documents": "to follow", "comment": ""}
+{"case_id": "C06", "note_sha256": "9f5257d2662cf2dd129f2ca05704f260472d85298036b4b6dd8b8bb6699e3cd4", "treatment": "not stated", "red_flag": "no", "documents": "attached", "comment": ""}
+{"case_id": "C07", "note_sha256": "92dea37420749670d0d80bcb9a81bbe99b35334ca2b3d272f232a10476f9ccdb", "treatment": "not stated", "red_flag": "no", "documents": "to follow", "comment": ""}
+{"case_id": "C08", "note_sha256": "5f8aebe92c374cac6b9abf52962ebf09cfe5c4e6ea0b1a6ed3800fc24d118023", "treatment": "not stated", "red_flag": "yes", "documents": "attached", "comment": ""}
+{"case_id": "C09", "note_sha256": "7ddeece88e5a3e778957d5b70f1215ed4bb32f411d2f91fbb9222ddc2888f1a9", "treatment": "5 weeks", "red_flag": "no", "documents": "attached", "comment": ""}
+{"case_id": "C10", "note_sha256": "77d66013680cf3ab11f547b88c24ed21253325a6ff595b2618b922598d40d4db", "treatment": "38 days", "red_flag": "no", "documents": "attached", "comment": ""}
+{"case_id": "C11", "note_sha256": "8931b2595f15a4dfc834225d9da19050b7b01944c0d93ed3788526ef441cdad7", "treatment": "33 days", "red_flag": "no", "documents": "attached", "comment": ""}
+{"case_id": "C12", "note_sha256": "d316d5a0bc09e815ed55a425f838c66f88bba1620b9c4c534a86fa289c88b631", "treatment": "3 weeks + 4 weeks", "red_flag": "no", "documents": "attached", "comment": ""}
+{"case_id": "C13", "note_sha256": "a4c3c5af24aecf394e033167ddb8eccc05fa8b805d6cdd06a9579d643f466fbf", "treatment": "not stated", "red_flag": "no", "documents": "attached", "comment": ""}
+{"case_id": "C14", "note_sha256": "3dde7c7b3e21ae1ee8dffdf8f330fe69f461977702b3699a3d5e39f8e618d060", "treatment": "25 days", "red_flag": "yes", "documents": "attached", "comment": ""}
+{"case_id": "C15", "note_sha256": "148d553ef237a5f90b1dbae3734c83503fe6900cebc31a604afecffc223ff7dd", "treatment": "not stated", "red_flag": "no", "documents": "to follow", "comment": ""}
+{"case_id": "C16", "note_sha256": "e625e2ad316cf1145b122dad2a51ec1bb3d386d92dd22e91281f2962de530b99", "treatment": "7 weeks", "red_flag": "yes", "documents": "attached", "comment": ""}
+{"case_id": "C17", "note_sha256": "c31abf0291cdcfeba9ef0c5a7fd46dd65790d343d4c68c588f7dd5ee70505252", "treatment": "9 days + 7 days", "red_flag": "no", "documents": "attached", "comment": ""}
+{"case_id": "C18", "note_sha256": "9230406f7f0f278383c333e891bf1470c0bff43266ea9136731100eac719a432", "treatment": "104 days", "red_flag": "yes", "documents": "attached", "comment": ""}
+{"case_id": "C19", "note_sha256": "ba86223c4ebdea8d304db9839ebf247a986fa75bb655b5ba2155ca0397da48f0", "treatment": "not stated", "red_flag": "no", "documents": "to follow", "comment": ""}
+{"case_id": "C20", "note_sha256": "aa71df57eff8da00a71ea22a692bfaa61a39e42c55970ea23ac456a0c5358ea0", "treatment": "20 days", "red_flag": "no", "documents": "attached", "comment": ""}
