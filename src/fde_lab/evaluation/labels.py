@@ -129,7 +129,8 @@ QUESTIONS = (
     (
         "treatment",
         "How long has treatment for this problem been tried?\n"
-        "  a length (6 weeks, or 3 weeks + 10 days), n = not stated, u = unclear: ",
+        "  type the length the note gives (written like 11 days, or 2 months + 5 days),\n"
+        "  n = the note gives none, u = unclear: ",
         read_treatment,
     ),
     (
