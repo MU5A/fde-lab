@@ -1,6 +1,8 @@
-# Day 14: labelling twenty cases by hand
+# Labelling the twenty cases by hand
 
-**Status: waiting for the hand labels. No result has been measured yet.**
+**Status: not done.** There are no usable hand labels. The results in [evaluation.md](evaluation.md) use
+readings made by the assistant, not by a person. These instructions stay for whoever labels the cases.
+That person should not read evaluation.md first.
 
 Earlier days graded the system against labels the generator made from its own rules, on notes the
 generator rendered from its own templates. Day 14 needs a reference that does not come from the
@@ -18,7 +20,7 @@ code: one person reading twenty notes written the way a busy clinic might write 
   the comment. A guess hides a problem that the evaluation should show.
 
 ```bash
-cd /Users/musa/fde-lab && .venv/bin/python -m fde_lab.evaluation label
+python -m fde_lab.evaluation label
 ```
 
 Ctrl-C stops, and the same command goes on from the next unlabelled case. `label --redo C05` asks
@@ -61,7 +63,7 @@ they will come later. `u` if it says neither, or both.
 
 ## What the labels will be used for
 
-Written before any label exists, so the result cannot choose the analysis:
+Written before any label or result existed:
 
 1. **The generator's gold against the person.** Agreement on each of the three answers, and every
    disagreement listed.
@@ -81,7 +83,7 @@ what the labeller is shown, and saving, stopping and going on. I broke the code 
 and never in `src/`. The first run caught 39. One survived, a length with words after it ("6 weeks or
 so"), and led to a new test. The second run caught all 40.
 
-No model has been run on these notes.
+This count is for the case selection and the labelling tool. The rest is in evaluation.md.
 
 ## What this cannot show
 

@@ -521,6 +521,33 @@ No route is a denial. The system routes, and clinicians decide.
 | A real deployment reports a dead worker and deletes old telemetry | `tests/deploy/test_observe.py` |
 | Every measured number in the doc except the write timings | `test_evaluate.py` |
 
+## Day 14: what exists
+
+**No usable hand labels exist for this day.** The reference readings were made by the assistant that
+wrote the notes, so nothing here shows agreement with a person.
+
+- [`docs/evaluation.md`](docs/evaluation.md): twenty held-out synthetic requests with notes rewritten
+  away from the templates, what the Day 12 model and an automatic judge did with them, and what this
+  does not show. [`docs/labelling.md`](docs/labelling.md) is for a person who labels them later.
+- Triage used 0 of the 20 answers and sent every case to a person. Part of that is my doing: the notes
+  avoid the two phrases the documents check knows. Without the checks, 11 of 20 cases would have had
+  the wrong reason, five of them approvals.
+- The judge passed all 60 wrong readings. With the two verdicts named in the other order in its prompt,
+  it passed 9 of 20 right readings and 9 of 20 of each wrong kind on template notes. It follows the
+  prompt and not the note, so it is not used.
+- 65 new tests that need nothing but Python, 1,816 in the default run. 79 deliberate breakages: two
+  survived at first and led to new tests, and all are now caught.
+
+### What the tests prove
+
+| Property | Test |
+|---|---|
+| The cases are held out, chosen by a fixed rule, and synthetic | `test_cases.py` |
+| Triage uses no answer on these notes, and what the checks prevented | `test_triage_sends_every_case_to_a_person`, `test_what_the_checks_prevented` |
+| A perfect, a lazy, a harsh and a silent judge get the scores they should | `test_scores_of_judges_whose_quality_is_known` |
+| The real judge passes wrong readings, and follows the prompt's wording | `test_the_judge_passes_almost_everything`, `test_the_judges_verdict_follows_the_wording_of_the_prompt` |
+| Every count in the doc, from the recorded replies of the real model | `test_evaluate.py` |
+
 ## Run it
 
 Requires Python 3.11 or newer. The integration and database tests also need Docker, and the
@@ -543,6 +570,7 @@ python -m fde_lab.mcp.evaluate
 python -m fde_lab.deploy.evaluate
 python -m fde_lab.airgap.evaluate
 python -m fde_lab.inference.evaluate --replay tests/inference/data/qwen2.5-0.5b-q4km-test.jsonl
+python -m fde_lab.evaluation.evaluate --replay tests/evaluation/data
 REQUIRE_KEYCLOAK=1 pytest -m integration -q
 REQUIRE_POSTGRES=1 pytest -m db -q
 DATABASE_URL=postgresql://fde_app:synthetic-app@localhost:5432/fdelab python -m fde_lab.auth
@@ -571,7 +599,7 @@ python -m fde_lab.observe.evaluate --replay tests/inference/data/qwen2.5-0.5b-q4
 ```
 docs/                    discovery, architecture, synthetic data, auth bridge, tenant isolation,
                          retrieval, PII guard, approval workflow, extraction, ETL, MCP server,
-                         deployment, air-gapped install, local inference, observability
+                         deployment, air-gapped install, local inference, observability, evaluation, labelling
 deploy/                  the deployment's configuration, local, CI and air-gapped; no secrets
 src/fde_lab/datagen/     generator, routing rules, access-control oracle
 src/fde_lab/auth/        token verification, role resolution, API, Keycloak realm builder
@@ -588,6 +616,7 @@ src/fde_lab/airgap/      bundle builder, standalone installer, egress guard, eva
                          naive copy of the environment
 src/fde_lab/inference/   loopback-only model client, questions and checks, triage, evaluation
 src/fde_lab/observe/     telemetry, health per tenant, usage and value, planted-fault evaluation
+src/fde_lab/evaluation/  customer-like cases, labelling tool, judge, evaluation
 infra/                   Keycloak and Postgres compose file, the generated realm
 tests/                   determinism, synthetic-data guard, rules, access control
 tests/auth/              token attacks, access matrix, key rotation, real-Keycloak tests
@@ -604,6 +633,7 @@ tests/airgap/            guard, bundle, installer, hostile archives, kill drill,
 tests/airgap_ci/         install and deploy in a network namespace with loopback only (CI only)
 tests/inference/         client over loopback, hostile answers, triage, replayed results, live model
 tests/observe/           telemetry, signals at their limits, value, /ops/health, measured results
+tests/evaluation/        case selection, labelling tool, judges of known quality, replayed results
 ```
 
 ## License

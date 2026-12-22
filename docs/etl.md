@@ -243,7 +243,7 @@ pytest tests/etl -q
   row after it is corrected. A row whose request id cannot be read cannot even name its record.
 - **The embedding is not a language model.** Scores measure shared words and spellings. Whether
   hybrid search helps reviewers find similar cases needs a real model (Day 12) and an evaluation
-  on customer-like questions (Day 14).
+  on customer-like questions, which no day has done.
 - **The search is a full scan.** Similarity is computed for every row that passes the filters:
   about 17 milliseconds for a medical director over all 1,460 vectors on the build machine. A real
   vector database would use an approximate index, and an approximate index can miss rows that a

@@ -167,7 +167,8 @@ I did not trust a zero, so I checked where it comes from before writing it down:
   red flags) are caught or made harmless, and none reached an automated decision, on 1,200
   requests the design was not tuned on.
 
-Day 14 measures the model on notes that do not come from these templates.
+Day 14 puts the model to twenty notes that do not come from these templates, and no answer passes the
+checks: see [evaluation.md](evaluation.md).
 
 ## What the tests found, and what I changed after seeing results
 
@@ -245,8 +246,8 @@ python -m fde_lab.inference.evaluate --split dev
 - **No comparison across quantizations.** Only the Q4_K_M build was on this machine, and the day
   downloads nothing. How much 4-bit costs against 8-bit or full precision on this task is not
   measured.
-- **The model has not seen a real note.** Every note is rendered from a template. Day 14 measures
-  customer-like data.
+- **The model has not seen a real note.** Every note here is rendered from a template, and the
+  twenty of Day 14 were written by a language model.
 - **One machine, one process, one request at a time.** No batching, no concurrent load, no
   measurement of memory under load beyond the resident size `ollama ps` reported.
 - **The urgent guard makes urgent requests manual.** That is a deployment choice made from a
@@ -262,5 +263,5 @@ python -m fde_lab.inference.evaluate --split dev
 |---|---|
 | Notes rendered from templates by the generator | Free-text referral notes, faxes and scans (Day 7) |
 | Record facts (plan, spend, status, urgency) from the generator | The claims platform and the member directory |
-| Gold labels from the generator's own rules | Decisions by Acme's reviewers, measured on Day 14 |
+| Gold labels from the generator's own rules | Decisions by Acme's reviewers |
 | Ollama on a laptop | The customer's inference host, inside their network |

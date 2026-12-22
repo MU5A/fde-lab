@@ -233,7 +233,7 @@ pytest tests/extract -q
   some procedures, which would catch less.
 - **The extractor's own wrong-value rate is not a promise.** 18 in 1,241 at light noise is a
   measurement against my noise model. A real engine's errors cluster differently (a whole smudged
-  field, a skewed line), and Day 14 measures on customer-like data.
+  field, a skewed line), and no later day measures scans.
 
 ## What is simulated
 

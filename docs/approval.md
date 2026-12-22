@@ -119,7 +119,7 @@ recommendation finishes by rule, so a model that approves everything gets 466 ch
 approved that the gold rules would send to review, for more information or to coverage review.
 The gate protects what it was designed to protect and nothing else. Whether Acme wants a rule
 check before any automatic approval, or a sample of rule approvals reviewed each week, is a
-question for the medical director. Day 14 measures how often the real model is wrong.
+question for the medical director. Day 14 measures the real model on twenty notes.
 
 **Crash drill.** One request at 38,000 recommended for approval, submitted, decided and delivered,
 with each step in its own process. At each point the process is killed once with SIGKILL, the step

@@ -144,7 +144,7 @@ recommendations after the first fortnight of shadow mode.
 | Real members, providers and requests | Synthetic data from a seeded generator (Day 1) |
 | A 15-year-old claims platform | A mock SOAP service (Day 9) |
 | Customer-owned GPU hardware | A quantized model on a laptop, no GPU partitioning (Day 12) |
-| The customer's reviewers labeling cases | Rule-derived gold labels, plus about 20 cases labeled by hand (Day 14) |
+| The customer's reviewers labeling cases | Rule-derived gold labels, and 20 rewritten cases read by the assistant, not by a person (Day 14) |
 | The customer's production cluster | A local Kubernetes cluster (Days 10 and 11) |
 
 Where a day's claim depends on something simulated, the README for that day says so.

@@ -163,7 +163,7 @@ REQUIRE_POSTGRES=1 pytest -m db -q
 - **No relevance threshold.** If any word matches, something is returned. Declining to answer when
   the sources do not help is left to the model, and the stand-in model does not do it. A question
   about restricted material from a role that cannot see it gets an unrelated but harmless answer.
-  Measuring abstention is part of Day 14.
+  Abstention has not been measured.
 - **Clinical notes contain names and phone numbers.** A reviewer may read them, so they reach the
   prompt. Masking them before any model call is Day 5.
 - **Instructions inside documents are not defended against.** The prompt tells the model to treat
