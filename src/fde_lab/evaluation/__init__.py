@@ -1,5 +1,6 @@
 """Day 14: evaluation on customer-like data.
 
-So far: twenty synthetic requests whose notes are not rendered from the generator's templates, and a
-terminal tool a person uses to label what each note says. See docs/labelling.md.
+Twenty synthetic requests whose notes are not rendered from the generator's templates, the Day 12
+triage and an automatic judge measured on them, and a terminal tool for a person to label them.
+See docs/evaluation.md and docs/labelling.md.
 """
