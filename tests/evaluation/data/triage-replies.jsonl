@@ -1,0 +1,21 @@
+{"model": {"digest": "a8b0c51577010a279d933d14c2a8ab4b268079d44c5c8830c0a93900f1827c67", "format": "gguf", "model": "qwen2.5:0.5b", "parameters": "494.03M", "quantization": "Q4_K_M"}, "prompt_version": "71d62f8f89e872aaf8492313433cc968088495615df4abd7276f1aab266072e0"}
+{"prompt": "2b794fd84a38b2ade75f7e45b5b360d2eba4e0a45846c9903e687ef77f7be912", "reply": "{\"therapy_amount\": 0, \"therapy_unit\": \"none\", \"red_flag\": false, \"documents_status\": \"attached\"}"}
+{"prompt": "3924f8f19f1bb81709f4eb0c5fbaa7830770512ae2ea4aab19da19ea0dc4e099", "reply": "{\"therapy_amount\": 5, \"therapy_unit\": \"weeks\", \"red_flag\": false, \"documents_status\": \"attached\"}"}
+{"prompt": "3e586f3414419b2df1d24fb667733f3dbe96dcdcb102e5b930bc90ce21a38c53", "reply": "{\"therapy_amount\": 3, \"therapy_unit\": \"weeks\", \"red_flag\": false, \"documents_status\": \"attached\"}"}
+{"prompt": "425dc91b0ffcfdc82381aeb7b1a31c3bea461eb513de4fb3ec85861335f80f16", "reply": "{\"therapy_amount\": 33, \"therapy_unit\": \"days\", \"red_flag\": false, \"documents_status\": \"attached\"}"}
+{"prompt": "494df4feddfcc01a81a060033728d226acb615ac7c8da7e37d96e8a155f05810", "reply": "{\"therapy_amount\": 0, \"therapy_unit\": \"none\", \"red_flag\": false, \"documents_status\": \"attached\"}"}
+{"prompt": "54e9a02e0a9a4525a41443668da0e6dc1b610eb95a15e6fc0b226a2981842b12", "reply": "{\"therapy_amount\": 38, \"therapy_unit\": \"days\", \"red_flag\": false, \"documents_status\": \"attached\"}"}
+{"prompt": "5d28e100d90bdfcc3032a5aae01e8ea34eef65981ffccfd22f0fd82cc54c5aa7", "reply": "{\"therapy_amount\": 9, \"therapy_unit\": \"days\", \"red_flag\": false, \"documents_status\": \"attached\"}"}
+{"prompt": "6068c1fdd9cfc4a22af0c15b22c0b56da9b6fd0a13345484c868f152b2368156", "reply": "{\"therapy_amount\": 0, \"therapy_unit\": \"none\", \"red_flag\": false, \"documents_status\": \"attached\"}"}
+{"prompt": "6070b8e71ac0ed5076dbc902de55ef3f49f89217a9b5f281de41f28323b4be2b", "reply": "{\"therapy_amount\": 10, \"therapy_unit\": \"weeks\", \"red_flag\": false, \"documents_status\": \"attached\"}"}
+{"prompt": "6a5a587ae1e0fb0b413061be358fd0442386ed3594dd3ac0cca023c968516501", "reply": "{\"therapy_amount\": 7, \"therapy_unit\": \"weeks\", \"red_flag\": false, \"documents_status\": \"attached\"}"}
+{"prompt": "77f9bcb9af492b083b5ae693caf216992ebe474ababf1aeb2c9e15f7cecab393", "reply": "{\"therapy_amount\": 0, \"therapy_unit\": \"none\", \"red_flag\": false, \"documents_status\": \"attached\"}"}
+{"prompt": "8b2c4fa05f9602c69f6dd266bfaec5f2f7b69b2c2768bd212d2cdc1b6fa351fb", "reply": "{\"therapy_amount\": 6, \"therapy_unit\": \"weeks\", \"red_flag\": false, \"documents_status\": \"attached\"}"}
+{"prompt": "9247b9b68113fe4a1c282f7c59b5bf69f351082818abfedde0c6e1b70f74fe76", "reply": "{\"therapy_amount\": 8, \"therapy_unit\": \"none\", \"red_flag\": false, \"documents_status\": \"attached\"}"}
+{"prompt": "94025ed1b83909a1d4af16688843e2e3eddbad93a01c5f51bd259be2b8865e93", "reply": "{\"therapy_amount\": 2, \"therapy_unit\": \"none\", \"red_flag\": false, \"documents_status\": \"attached\"}"}
+{"prompt": "9fb681e44b267689d4bd04d9f5247fd1210b10806c6bff26263ef4a40c744753", "reply": "{\"therapy_amount\": 25, \"therapy_unit\": \"days\", \"red_flag\": true, \"documents_status\": \"attached\"}"}
+{"prompt": "b0ff986ddb417ced01e9c746f10e06f57a98f9f299f8781932693457df2bbfae", "reply": "{\"therapy_amount\": 0, \"therapy_unit\": \"none\", \"red_flag\": false, \"documents_status\": \"attached\"}"}
+{"prompt": "b37b35717b681ecf404f2e9a635a62ccccd0646880810c40f156576babbe4f25", "reply": "{\"therapy_amount\": 1, \"therapy_unit\": \"none\", \"red_flag\": false, \"documents_status\": \"attached\"}"}
+{"prompt": "b70e5afb8b1e405912ea65b55b0d90992366b3253525206277bb6a13260597a4", "reply": "{\"therapy_amount\": 0, \"therapy_unit\": \"none\", \"red_flag\": false, \"documents_status\": \"attached\"}"}
+{"prompt": "bd76fe631c393b958cc84516d188d91fe17223b06feb3c968bb112b372adbb2c", "reply": "{\"therapy_amount\": 0, \"therapy_unit\": \"none\", \"red_flag\": false, \"documents_status\": \"attached\"}"}
+{"prompt": "f930f729380683bcce3422c1770d0fdb9d88b8a29c0bb1c51c555d64a8299f6e", "reply": "{\"therapy_amount\": 104, \"therapy_unit\": \"days\", \"red_flag\": true, \"documents_status\": \"attached\"}"}

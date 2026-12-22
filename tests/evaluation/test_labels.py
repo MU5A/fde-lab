@@ -11,6 +11,7 @@ from fde_lab.evaluation import __main__ as cli
 from fde_lab.evaluation.cases import Case
 from fde_lab.evaluation.labels import (
     NOT_STATED,
+    QUESTIONS,
     UNCLEAR,
     BadLabel,
     Label,
@@ -70,6 +71,12 @@ class TestTreatment:
     def test_refused(self, typed):
         with pytest.raises(BadLabel):
             read_treatment(typed)
+
+
+def test_the_question_shows_no_length_that_could_pass_for_a_common_answer():
+    prompt = QUESTIONS[0][1]
+    for length in ("6 weeks", "3 weeks", "10 days"):
+        assert length not in prompt
 
 
 class TestLabelling:
