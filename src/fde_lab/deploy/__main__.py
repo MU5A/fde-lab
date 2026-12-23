@@ -1,7 +1,8 @@
 """`python -m fde_lab.deploy up|status|down --config <file> [--release <id>]`.
 
-Exit codes: 0 deployed or unchanged, 1 refused or rolled back (the previous release serves),
-2 nothing serves. The last line printed is JSON, for scripts; it never carries a secret.
+Exit codes: 0 deployed, unchanged or only the worker restarted, 1 refused or rolled back (a
+release still serves), 2 nothing serves. The last line printed is JSON, for scripts; it never
+carries a secret.
 """
 
 from __future__ import annotations

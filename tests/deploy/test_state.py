@@ -146,3 +146,18 @@ def test_history_appends(state):
         ("r1", "deployed"),
         ("r2", "rolled_back"),
     ]
+
+
+def test_a_history_line_cut_short_by_a_crash_costs_only_itself(state):
+    state.append_history({"release": "r1", "outcome": "deployed"})
+    with open(state.root / "history.jsonl", "a") as handle:
+        handle.write('{"release": "r2", "outc')
+    assert [h["release"] for h in state.history()] == ["r1"]
+    state.append_history({"release": "r3", "outcome": "deployed"})
+    assert [h["release"] for h in state.history()] == ["r1", "r3"]
+    assert (state.root / "history.jsonl").read_text().count("\n") == 3
+
+
+def test_a_history_line_that_is_not_an_entry_is_left_out(state):
+    (state.root / "history.jsonl").write_text('42\n\n{"release": "r1"}\n')
+    assert state.history() == [{"release": "r1"}]

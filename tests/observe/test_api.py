@@ -176,3 +176,49 @@ class TestTheCommand:
     def test_a_window_that_makes_no_sense_is_refused(self, config, value):
         with pytest.raises(SystemExit):
             main(["health", "--config", config, "--days", value])
+
+    @pytest.mark.parametrize("damaged", ["approvals", "telemetry", "claims-ledger"])
+    def test_the_file_that_cannot_be_read_is_named(self, config, tmp_path, capsys, damaged):
+        """Each has its own runbook entry, and moving the wrong one aside loses decisions."""
+        from fde_lab.approval.claims import ClaimsLedger
+        from fde_lab.approval.store import ApprovalStore
+        from fde_lab.deploy.state import State
+
+        state = State(tmp_path / "state")
+        state.prepare()
+        ApprovalStore(state.approvals_db)
+        ClaimsLedger(state.ledger_db)
+        with Telemetry(state.telemetry_db).reading():
+            pass
+        (state.data / f"{damaged}.sqlite").write_bytes(b"not a database " * 600)
+        code, body = self.run(capsys, "health", "--config", config)
+        assert code == 3
+        assert body == {
+            "error": "records_unreadable",
+            "file": damaged,
+            "detail": "DatabaseError",
+        }
+
+    def test_an_api_that_should_answer_and_does_not_is_critical(self, config, tmp_path, capsys):
+        from fde_lab.approval.store import ApprovalStore
+        from fde_lab.deploy.state import State, write_atomic
+
+        state = State(tmp_path / "state")
+        state.prepare()
+        ApprovalStore(state.approvals_db)
+        with Telemetry(state.telemetry_db).reading():
+            pass
+
+        def api_signal():
+            write_atomic(state.heartbeat(), {"at": datetime.now(UTC).timestamp()})
+            _, body = self.run(capsys, "health", "--config", config)
+            found = [s["status"] for s in body["platform"]["signals"] if s["name"] == "api"]
+            return found, body["status"]
+
+        assert api_signal() == ([], "not_enough_data")  # nothing was ever deployed
+        state.append_history({"release": "r1", "outcome": "rollback_failed", "serving": None})
+        assert api_signal() == (["critical"], "critical")  # a deploy left nothing serving
+        state.append_history({"release": "r1", "outcome": "deployed", "serving": "r1"})
+        assert api_signal() == ([], "not_enough_data")  # stopped on purpose since
+        state.set_current("r1", "digest")
+        assert api_signal() == (["critical"], "critical")

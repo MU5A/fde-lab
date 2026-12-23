@@ -23,8 +23,10 @@ from pathlib import Path
 from ..airgap.egress import EgressDenied
 from ..auth.realm import API_CLIENT, password_for
 from ..datagen.acl import can_read_request
+from ..observe.health import worker_silence_limit
 from .config import DeployConfig
 from .process import Started
+from .state import State, read_json
 
 
 class CheckFailed(RuntimeError):
@@ -135,6 +137,23 @@ def wait_ready(config: DeployConfig, started: Started, port: int) -> float:
         if time.monotonic() > deadline:
             raise CheckFailed("not_ready", f"no answer in {config.ready_timeout_seconds:.0f}s")
         time.sleep(0.05)
+
+
+def answers(config: DeployConfig, port: int, timeout: float = 5.0) -> bool:
+    """Whether anything answers `/healthz` as this release, asked once."""
+    try:
+        status, body = http("GET", f"http://{config.host}:{port}/healthz", timeout=timeout)
+    except OSError:
+        return False
+    return status == 200 and isinstance(body, dict) and body.get("release") == config.release
+
+
+def heartbeat_fresh(config: DeployConfig, state: State) -> bool:
+    """The recorded worker wrote its heartbeat within the time health allows it (Day 13)."""
+    beat, record = read_json(state.heartbeat()), state.running("worker")
+    if beat is None or record is None or beat.get("pid") != record["pid"]:
+        return False
+    return time.time() - beat["at"] <= worker_silence_limit(config.worker_interval_seconds)
 
 
 def wait_heartbeat(config: DeployConfig, heartbeat: Path, started: Started) -> float:

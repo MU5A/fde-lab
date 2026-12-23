@@ -145,16 +145,29 @@ class State:
 
     def append_history(self, entry: dict) -> None:
         line = json.dumps({"at": round(time.time(), 3), **entry}, sort_keys=True)
-        with open(self.root / "history.jsonl", "a") as handle:
-            handle.write(line + "\n")
+        path = self.root / "history.jsonl"
+        # After a line cut short by a crash, start a new one, or this entry is lost with it.
+        torn = path.exists() and path.read_bytes()[-1:] not in (b"", b"\n")
+        with open(path, "a") as handle:
+            handle.write(("\n" if torn else "") + line + "\n")
             handle.flush()
             os.fsync(handle.fileno())
 
     def history(self) -> list[dict]:
+        """Every deploy, oldest first. A line cut short by a crash is left out, not raised: this is
+        read when something is wrong."""
         path = self.root / "history.jsonl"
         if not path.exists():
             return []
-        return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+        entries = []
+        for line in path.read_text(errors="replace").splitlines():
+            try:
+                entry = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(entry, dict):
+                entries.append(entry)
+        return entries
 
     # -- secrets ------------------------------------------------------------------------------
 

@@ -300,3 +300,19 @@ def test_a_heartbeat_from_another_process_does_not_count(make_config, tmp_path):
     finally:
         proc.kill()
         proc.wait()
+
+
+def test_an_answer_counts_only_from_the_release_that_should_serve(config):
+    from fde_lab.deploy.checks import answers
+
+    assert not answers(config, config.port)
+    for body, counts in (
+        (b'{"status": "ok", "release": "r1"}', True),
+        (b'{"status": "ok", "release": "r0"}', False),
+        (b"[]", False),
+    ):
+        server = ForeignServer(config.port, body)
+        try:
+            assert answers(config, config.port) is counts, body
+        finally:
+            server.close()

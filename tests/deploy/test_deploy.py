@@ -20,9 +20,9 @@ from fde_lab.approval.model import AUTH_REQUIRED, Recommendation
 from fde_lab.auth.__main__ import approval_service
 from fde_lab.datagen.reference import APPROVAL_THRESHOLD
 from fde_lab.deploy import process
-from fde_lab.deploy.checks import CheckFailed, http, smoke
+from fde_lab.deploy.checks import CheckFailed, heartbeat_fresh, http, smoke
 from fde_lab.deploy.deploy import DeployError, down, status, up
-from fde_lab.deploy.state import State
+from fde_lab.deploy.state import State, write_atomic
 
 from .conftest import ForeignServer
 
@@ -120,9 +120,11 @@ class TestRunningItAgain:
         old = pids(config)
         os.kill(old["worker"], signal.SIGKILL)
         assert wait_for(lambda: not process.alive(old["worker"]))
-        assert up(config).result == "deployed"
+        outcome = up(config)
+        assert outcome.result == "worker_restarted" and "downtime_s" not in outcome.timings
         assert process.alive(pids(config)["worker"])
         assert pids(config)["worker"] != old["worker"]
+        assert pids(config)["api"] == old["api"]  # its users notice nothing
 
     def test_a_failed_smoke_on_the_serving_release_is_redeployed(self, config, monkeypatch):
         """The unchanged path still runs the smoke test; a failure means a full deploy."""
@@ -381,3 +383,85 @@ class TestLeftovers:
         os.killpg(pid, signal.SIGTERM)
         _, status = os.waitpid(pid, 0)
         assert os.waitstatus_to_exitcode(status) == 0
+
+
+class TestARepairDoesNoHarm:
+    """Found by the Day 15 chaos test, on the deploy as it was."""
+
+    def test_a_frozen_worker_is_replaced_and_the_api_is_left_alone(self, config):
+        up(config)
+        old = pids(config)
+        os.kill(old["worker"], signal.SIGSTOP)
+        state = State(config.state_dir)
+        time.sleep(0.5)
+        beat = json.loads(state.heartbeat().read_text())
+        write_atomic(state.heartbeat(), {**beat, "at": beat["at"] - 31})
+        assert status(config)["worker"] == "r1"  # the process still exists
+        assert up(config).result == "worker_restarted"
+        assert pids(config)["api"] == old["api"] and pids(config)["worker"] != old["worker"]
+        assert not process.alive(old["worker"])
+
+    @pytest.mark.parametrize(
+        ("change", "fresh"),
+        [({}, True), ({"at": -29}, True), ({"at": -31}, False), ({"pid": 1}, False)],
+    )
+    def test_a_heartbeat_counts_only_if_recent_and_from_the_recorded_worker(
+        self, config, change, fresh
+    ):
+        state = State(config.state_dir)
+        state.prepare()
+        assert not heartbeat_fresh(config, state)
+        state.record_running("worker", 4242, "r1", None)
+        assert not heartbeat_fresh(config, state)
+        beat = {"pid": 4242 + change.get("pid", 0), "at": time.time() + change.get("at", 0)}
+        write_atomic(state.heartbeat(), beat)
+        assert heartbeat_fresh(config, state) is fresh
+        state.forget_running("worker")
+
+    def test_a_preflight_refusal_says_what_still_serves(self, config, make_config):
+        up(config)
+        error = refused(make_config("r2", issuer="http://127.0.0.1:9/realms/acme"))
+        assert (error.code, error.serving) == ("preflight_issuer_unreachable", "r1")
+        assert serving(config) == "r1"
+
+    def test_so_does_a_refusal_over_the_secrets_file(self, config):
+        up(config)
+        State(config.state_dir).secrets_file.chmod(0o644)
+        error = refused(config)
+        assert (error.code, error.serving) == ("secrets_readable_by_others", "r1")
+
+    def test_a_worker_that_cannot_start_does_not_take_the_api_with_it(self, config, make_config):
+        """The claims ledger cannot be opened: first a repair, then an upgrade, are tried anyway."""
+        up(config)
+        before = pids(config)
+        state = State(config.state_dir)
+        ledger = list(state.data.glob("claims-ledger.sqlite*"))
+        os.kill(before["worker"], signal.SIGKILL)
+        for path in ledger:
+            path.chmod(0)
+        try:
+            error = refused(config)
+            assert (error.code, error.serving) == ("worker_failed", "r1")
+            assert pids(config) == {"api": before["api"], "worker": None}
+            error = refused(make_config("r2"))
+            assert (error.code, error.serving) == ("rolled_back_without_worker", "r1")
+            assert serving(config) == "r1" and status(config)["worker"] is None
+            assert state.current()["release"] == "r1"
+        finally:
+            for path in ledger:
+                if path.exists():
+                    path.chmod(0o600)
+        assert up(config).result == "worker_restarted"
+
+    def test_an_api_that_answers_nothing_is_not_smoke_tested_first(self, config, monkeypatch):
+        import fde_lab.deploy.deploy as deploy_module
+
+        up(config)
+        asked = []
+        real = deploy_module.smoke
+        monkeypatch.setattr(
+            deploy_module, "smoke", lambda c, port: (asked.append(port), real(c, port))[1]
+        )
+        os.kill(pids(config)["api"], signal.SIGSTOP)
+        assert up(config).result == "deployed"
+        assert asked == [config.candidate_port, config.port]

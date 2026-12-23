@@ -20,7 +20,8 @@ from decimal import Decimal, InvalidOperation
 
 from ..approval.claims import ClaimsLedger
 from ..approval.store import ApprovalStore
-from ..deploy.config import ConfigError, load
+from ..deploy.checks import answers
+from ..deploy.config import ConfigError, DeployConfig, load
 from ..deploy.state import State, read_json
 from .health import CRITICAL, OK, UNKNOWN, WARN, health
 from .telemetry import Telemetry
@@ -46,11 +47,45 @@ def _days(text: str) -> timedelta:
     return timedelta(days=float(value))
 
 
+class RecordsUnreadable(OSError):
+    """One of the record files cannot be read. `file` says which, because each has its own repair
+    and one of them must never be moved aside."""
+
+    def __init__(self, file: str, kind: str):
+        super().__init__(f"{file}: {kind}")
+        self.file = file
+        self.kind = kind
+
+
+def _check_readable(name: str, path) -> None:
+    if not path.exists():
+        raise RecordsUnreadable(name, "FileNotFoundError")
+    try:
+        conn = sqlite3.connect(path, timeout=5)
+        try:
+            conn.execute("SELECT count(*) FROM sqlite_master").fetchone()
+        finally:
+            conn.close()
+    except sqlite3.Error as exc:
+        raise RecordsUnreadable(name, type(exc).__name__) from exc
+
+
+def api_answers(config: DeployConfig, state: State) -> bool | None:
+    """Whether the release that should serve answers. None if nothing was ever meant to, or the
+    service was stopped on purpose; a deploy that left nothing serving is not that."""
+    current = state.current()
+    if current is None:
+        history = state.history()
+        return False if history and history[-1].get("serving") is None else None
+    return answers(config.with_release(current["release"]), config.port)
+
+
 def read_health(state: State, worker_interval: float, now: datetime, **kwargs) -> dict:
     """Health from a deployment's state directory. Missing records are an error, never created."""
-    for path in (state.approvals_db, state.telemetry_db):
-        if not path.exists():
-            raise FileNotFoundError(path.name)
+    _check_readable("approvals", state.approvals_db)
+    _check_readable("telemetry", state.telemetry_db)
+    if state.ledger_db.exists():
+        _check_readable("claims-ledger", state.ledger_db)
     ledger = ClaimsLedger(state.ledger_db).records() if state.ledger_db.exists() else []
     return health(
         ApprovalStore(state.approvals_db),
@@ -76,7 +111,13 @@ def main(argv: list[str] | None = None) -> int:
         state = State(config.state_dir)
         now = datetime.now(UTC)
         if args.command == "health":
-            report = read_health(state, config.worker_interval_seconds, now, window=args.days)
+            report = read_health(
+                state,
+                config.worker_interval_seconds,
+                now,
+                window=args.days,
+                api_answers=api_answers(config, state),
+            )
             print(json.dumps(report, indent=2))
             return EXIT[report["status"]]
         if not state.approvals_db.exists() or not state.telemetry_db.exists():
@@ -95,6 +136,8 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"error": exc.code, "key": exc.key}))
     except ValueError as exc:
         print(json.dumps({"error": "bad_assumption", "key": str(exc)}))
+    except RecordsUnreadable as exc:
+        print(json.dumps({"error": "records_unreadable", "file": exc.file, "detail": exc.kind}))
     except (sqlite3.Error, OSError) as exc:
         print(json.dumps({"error": "records_unreadable", "detail": type(exc).__name__}))
     return 3

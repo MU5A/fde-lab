@@ -7,8 +7,9 @@ The order, and why:
    anything that runs.
 3. Install the database without dropping anything (`pg.install`), if the release has one.
 4. If this release already serves, with the same configuration, passes readiness and the smoke
-   test, and its worker is beating: change nothing. Running the command twice is safe, and a
-   second run repairs whatever the first left half done.
+   test, and its worker is beating: change nothing. If only the worker is not, restart the worker
+   and leave the API alone. Running the command twice is safe, and a second run repairs whatever
+   the first left half done.
 5. Start the new release on the candidate port and smoke-test it there, while the old release
    keeps serving. Most bad releases stop here, at no cost to users.
 6. Swap: stop the old release, start the new one on the service port, check it again. The gap
@@ -30,6 +31,8 @@ from dataclasses import dataclass, field
 from . import process
 from .checks import (
     CheckFailed,
+    answers,
+    heartbeat_fresh,
     identity_provider,
     smoke,
     wait_heartbeat,
@@ -64,7 +67,7 @@ class DeployError(RuntimeError):
 @dataclass
 class Outcome:
     release: str
-    result: str  # "deployed" | "unchanged"
+    result: str  # "deployed" | "unchanged" | "worker_restarted"
     previous: str | None = None
     database: str | None = None
     timings: dict = field(default_factory=dict)
@@ -95,19 +98,28 @@ def preflight(config: DeployConfig, state: State) -> None:
         raise DeployError("preflight_port_in_use", f"port {config.candidate_port} is held")
 
 
-def _serving_unchanged(config: DeployConfig, state: State) -> bool:
+def _api_unchanged(config: DeployConfig, state: State) -> bool:
     current = state.current()
     if current != {"release": config.release, "digest": config.digest()}:
         return False
     if process.running_release(state, "api") != config.release:
         return False
-    if config.approvals and process.running_release(state, "worker") != config.release:
+    # One quick question first. A frozen API answers nothing, and the smoke test would wait out
+    # its timeout once per check while users wait too.
+    if not answers(config, config.port):
         return False
     try:
         smoke(config, config.port)
     except CheckFailed:
         return False
     return True
+
+
+def _worker_beating(config: DeployConfig, state: State) -> bool:
+    """A process that exists is not a worker that works: a frozen one keeps its pid."""
+    if process.running_release(state, "worker") != config.release:
+        return False
+    return heartbeat_fresh(config, state)
 
 
 def _start_api(config: DeployConfig, state: State, port: int, slot: str) -> float:
@@ -141,18 +153,23 @@ def _start_worker(config: DeployConfig, state: State) -> None:
         raise
 
 
-def _bring_back(previous: DeployConfig | None, state: State) -> str | None:
-    """Start the previous release again on the service port. Returns what serves, if anything."""
+def _bring_back(previous: DeployConfig | None, state: State) -> tuple[str | None, str]:
+    """Start the previous release again on the service port. Returns what serves, if anything, and
+    how the rollback ended. An API whose worker cannot start is kept: decisions are saved and wait
+    for a worker, which is better for users than no answer at all."""
     if previous is None:
-        return None
+        return None, "failed_nothing_serves"
     try:
         _start_api(previous, state, previous.port, "live")
-        _start_worker(previous, state)
     except (CheckFailed, OSError):
         process.stop(state, "api")
+        return None, "rollback_failed"
+    try:
+        _start_worker(previous, state)
+    except (CheckFailed, OSError):
         process.stop(state, "worker")
-        return None
-    return previous.release
+        return previous.release, "rolled_back_without_worker"
+    return previous.release, "rolled_back"
 
 
 def up(config: DeployConfig, *, fault: Fault = kill_at_from_env) -> Outcome:
@@ -180,12 +197,17 @@ def up(config: DeployConfig, *, fault: Fault = kill_at_from_env) -> Outcome:
 
 
 def _up(config: DeployConfig, state: State, fault: Fault) -> Outcome:
+    # Nothing below this line until the swap stops what serves, so a refusal must say it still does.
+    before = process.running_release(state, "api")
     try:
         secrets = state.secrets()
     except StateError as exc:
-        raise DeployError(exc.code) from exc
+        raise DeployError(exc.code, serving=before) from exc
     fault("after_secrets")
-    preflight(config, state)
+    try:
+        preflight(config, state)
+    except DeployError as exc:
+        raise DeployError(exc.code, exc.detail, serving=before) from exc
     current = state.current()
     previous_spec = state.release_spec(current["release"]) if current else None
     previous = DeployConfig.from_spec(previous_spec) if previous_spec else None
@@ -201,8 +223,19 @@ def _up(config: DeployConfig, state: State, fault: Fault) -> Outcome:
             raise DeployError(exc.code, serving=serving) from exc
     fault("after_database")
 
-    if _serving_unchanged(config, state):
-        return Outcome(config.release, "unchanged", config.release, database)
+    if _api_unchanged(config, state):
+        if not config.approvals or _worker_beating(config, state):
+            return Outcome(config.release, "unchanged", config.release, database)
+        # The API serves its users, so a repair must not take it from them. If what stops the
+        # worker is still wrong, the swap below would fail and leave nothing serving.
+        process.stop(state, "worker")
+        try:
+            _start_worker(config, state)
+        except CheckFailed as exc:
+            raise DeployError(
+                "worker_failed", f"{exc.code}: {exc.detail}", serving=config.release
+            ) from exc
+        return Outcome(config.release, "worker_restarted", config.release, database)
 
     # A release id names one configuration. Reusing the id of the release that serves, or the
     # one a rollback would return to, for a different configuration would overwrite the record
@@ -244,11 +277,8 @@ def _up(config: DeployConfig, state: State, fault: Fault) -> Outcome:
     except CheckFailed as exc:
         process.stop(state, "api")
         process.stop(state, "worker")
-        back = _bring_back(previous, state)
-        if back is not None:
-            code = "rolled_back"
-        else:
-            code = "rollback_failed" if previous is not None else "failed_nothing_serves"
+        back, code = _bring_back(previous, state)
+        if back is None:
             state.clear_current()
         raise DeployError(code, f"{exc.code}: {exc.detail}", serving=back) from exc
 

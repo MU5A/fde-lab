@@ -238,12 +238,18 @@ def _audit_signals(problems: list[str], region: dict[str, str]) -> tuple[Counter
     return per_tenant, unattributed
 
 
+def worker_silence_limit(interval: float) -> float:
+    """Seconds without a heartbeat after which the worker counts as stopped."""
+    return max(3 * interval, 30.0)
+
+
 def _platform(
     telemetry_rows: tuple[list, int],
     unattributed: int,
     heartbeat: dict | None,
     interval: float | None,
     now: datetime,
+    api_answers: bool | None,
 ) -> list[Signal]:
     http, dropped = telemetry_rows
     errors = sum(r["status"] >= 500 for r in http)
@@ -253,13 +259,16 @@ def _platform(
         _backlog("audit_unattributed", unattributed, CRITICAL, "effects with no case behind them"),
     ]
     if interval is not None:  # None: no worker is expected here
-        limit = max(3 * interval, 30.0)
+        limit = worker_silence_limit(interval)
         age = None if heartbeat is None else now.timestamp() - heartbeat["at"]
         if age is None:
             signals.append(Signal("worker", CRITICAL, None, 0, "no heartbeat"))
         else:
             status = CRITICAL if age > limit else OK
             signals.append(Signal("worker", status, float(age), 1, "seconds since its last round"))
+    if api_answers is not None:  # None: nobody asked, or nothing is meant to serve
+        detail = "" if api_answers else "nothing answers as the release that should serve"
+        signals.append(Signal("api", OK if api_answers else CRITICAL, None, 1, detail))
     return signals
 
 
@@ -272,6 +281,7 @@ def health(
     ledger: list[dict] | None = None,
     heartbeat: dict | None = None,
     worker_interval: float | None = None,
+    api_answers: bool | None = None,
 ) -> dict:
     """The whole report: one block per tenant, one for what all tenants share."""
     work = _read_workflow(store, now, window)
@@ -310,7 +320,8 @@ def health(
             _backlog("audit_problems", per_tenant[tenant], CRITICAL, "see the Day 6 audit"),
         ]
         tenants.append(_block({"tenant": tenant}, signals))
-    platform = _block({}, _platform((http, dropped), unattributed, heartbeat, worker_interval, now))
+    shared = _platform((http, dropped), unattributed, heartbeat, worker_interval, now, api_answers)
+    platform = _block({}, shared)
     return {
         "generated_at": stamp(now),
         "window_days": window.total_seconds() / 86400,
