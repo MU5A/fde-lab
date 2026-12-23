@@ -21,6 +21,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "fde_lab.db" = ["*.sql"]
+"fde_lab.handoff" = ["*.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
