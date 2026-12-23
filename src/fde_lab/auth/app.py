@@ -115,6 +115,7 @@ def create_app(
     release: str | None = None,
     telemetry: Telemetry | None = None,
     health: Callable[[], dict] | None = None,
+    running: Callable[[], dict] | None = None,
 ) -> FastAPI:
     app = FastAPI(title="fde-lab auth bridge")
     if telemetry is not None:
@@ -127,8 +128,11 @@ def create_app(
     ) -> Identity:
         if credentials is None:
             raise HTTPException(401, "missing_token", headers={"WWW-Authenticate": "Bearer"})
+        return identify(request, credentials.credentials)
+
+    def identify(request: Request, token: str) -> Identity:
         try:
-            user = verifier.identity(credentials.credentials)
+            user = verifier.identity(token)
         except TokenError as exc:
             raise HTTPException(401, exc.code, headers={"WWW-Authenticate": "Bearer"}) from exc
         except RoleError as exc:
@@ -234,6 +238,11 @@ def create_app(
             except (sqlite3.Error, OSError) as exc:
                 log.error("health records could not be read: %s", type(exc).__name__)
                 raise HTTPException(503, "health_unavailable") from exc
+
+        if running is not None:
+            from ..handoff.page import add_page
+
+            add_page(app, identify, health, running)
 
     if approvals is not None:
 

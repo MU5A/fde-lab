@@ -9,7 +9,7 @@ Environment:
   APPROVALS_DB   SQLite file for the approval workflow. Unset means /approvals is not served.
   TELEMETRY_DB   SQLite file for request timings. Unset means none are kept.
   OPS_STATE_DIR  the deployment's state directory. Set, with OPS_WORKER_INTERVAL (seconds), it
-                 serves /ops/health from the records there.
+                 serves /ops/health and the operations page, /admin, from the records there.
   HOST, PORT     bind address (default: 127.0.0.1:8000)
   RELEASE_ID     reported by /healthz, so a deploy can tell its own process from another
 """
@@ -72,6 +72,17 @@ def ops_health(state_dir: str, worker_interval: float):
     return lambda: read_health(state, worker_interval, datetime.now(UTC))
 
 
+def ops_running(state_dir: str):
+    """What the deployment's state directory says runs, read when asked."""
+    from pathlib import Path
+
+    from ..deploy.state import State
+    from ..handoff.page import deployment
+
+    state = State(Path(state_dir))
+    return lambda: deployment(state)
+
+
 def build_app():
     issuer = os.environ.get("OIDC_ISSUER", "http://localhost:8080/realms/acme")
     audience = os.environ.get("OIDC_AUDIENCE", "fde-lab-api")
@@ -91,6 +102,7 @@ def build_app():
         "release": release,
         "telemetry": telemetry,
         "health": health,
+        "running": ops_running(state_dir) if state_dir else None,
     }
     database_url = os.environ.get("DATABASE_URL")
     if database_url:
