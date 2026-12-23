@@ -1,7 +1,7 @@
 # Target architecture
 
 This is the design the fifteen days build toward. Only the components marked **built** exist
-today. Everything else is planned, with the day that builds it.
+today. The rest of each row says what is missing.
 
 ## Trust boundaries
 
@@ -77,7 +77,7 @@ sequenceDiagram
 | Local inference | A 4-bit quantized model on loopback reads the masked note; code checks its answers and applies the rules, see [inference.md](inference.md). Not wired into the deployment (see its limits) | **Built (Day 12)** |
 | Observability | Health per tenant from the workflow's records and telemetry, usage, cost and time saved with assumptions kept apart, see [observability.md](observability.md). Nobody is notified (see its limits) | **Built (Day 13)** |
 | Evaluation | Twenty customer-like notes, a judge and its test. No shadow mode or trajectory grading | Day 14, without hand labels |
-| Handoff | Runbook, admin interface, chaos test, case study | Planned, Day 15 |
+| Handoff | A runbook whose commands are run by a chaos test, and a read-only operations page, see [handoff.md](handoff.md). No backup of the approvals file (see what is not handed over) | **Built (Day 15)** |
 
 ## Why access control lives in the retrieval query
 

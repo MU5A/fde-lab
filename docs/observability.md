@@ -42,6 +42,9 @@ flowchart LR
 The Day 10 deployment now records request telemetry, serves `/ops/health`, and its worker deletes
 telemetry older than 90 days.
 
+Since Day 15 the command also has an `api` signal, from asking the release that should serve, and an
+unreadable record file is named. See [handoff.md](handoff.md).
+
 ## Design choices
 
 - **The workflow's records are the authority, telemetry is a witness.** Health compares the two, so

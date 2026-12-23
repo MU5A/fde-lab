@@ -548,6 +548,40 @@ wrote the notes, so nothing here shows agreement with a person.
 | The real judge passes wrong readings, and follows the prompt's wording | `test_the_judge_passes_almost_everything`, `test_the_judges_verdict_follows_the_wording_of_the_prompt` |
 | Every count in the doc, from the recorded replies of the real model | `test_evaluate.py` |
 
+## Day 15: what exists
+
+- [`docs/handoff.md`](docs/handoff.md): what the chaos test found, what was repaired and how fast, and
+  what is not handed over. First on that list: **nothing backs up the approvals file**.
+- [The runbook](src/fde_lab/handoff/runbook.md): one entry for every error code the deploy can print and
+  every health signal, held to the source by a test. It ships in the package, and
+  `python -m fde_lab.handoff runbook <code>` prints an entry.
+- `python -m fde_lab.handoff.chaos`: eight planted faults, each in a real deployment with synthetic cases
+  being decided, repaired with the commands taken from the runbook. Seven are repaired with no decision
+  lost or sent twice. The eighth, a damaged approvals file, has no repair.
+- Run first on the Day 10 code, it found that the documented repair took down a serving API when the
+  claims system was blocked, and answered `unchanged` for a frozen worker while 32 of 36 decisions never
+  left. Both are fixed.
+- `/healthz` answers in six of the eight faults. The health command shows seven, and misses the identity
+  provider being down.
+- `/admin`: a read-only operations page for administrators, with no JavaScript and no cookie, that puts
+  the runbook entries that apply first.
+- 92 new tests that need nothing but Python, 1,908 in the default run. 74 deliberate breakages: 11
+  survived at first and led to new tests, and all are now caught.
+
+No person at any customer has followed this runbook, so the Day 1 metric M6 is not met.
+
+### What the tests prove
+
+| Property | Test |
+|---|---|
+| What notices each of eight faults, and what does not | `test_what_notices_the_fault` |
+| The runbook's own commands repair seven, losing no decision and sending none twice | `test_the_runbook_repairs_it_and_loses_no_decision` |
+| Running the repair before the cause is fixed does no harm | `test_repairing_before_the_cause_is_fixed_does_no_harm` |
+| Every code and signal has one entry, and no entry is stale | `TestCoverage` |
+| A worker that cannot start does not take the API with it, in a repair or an upgrade | `test_a_worker_that_cannot_start_does_not_take_the_api_with_it` |
+| Only administrators see the page, and the token is never sent back | `TestWhoMaySee`, `TestNothingLeaksOrRuns` |
+| A page that cannot read its data is critical, never healthy | `test_unreadable_health_is_critical_and_the_rest_is_still_shown` |
+
 ## Run it
 
 Requires Python 3.11 or newer. The integration and database tests also need Docker, and the
@@ -592,6 +626,10 @@ python -m fde_lab.inference.evaluate --split dev
 # Day 13: the health of the Day 10 deployment, then the planted faults
 python -m fde_lab.observe health --config deploy/local.toml
 python -m fde_lab.observe.evaluate --replay tests/inference/data/qwen2.5-0.5b-q4km-test.jsonl
+
+# Day 15: the runbook, then eight faults repaired with it
+python -m fde_lab.handoff runbook
+python -m fde_lab.handoff.chaos
 ```
 
 ## Layout
@@ -599,7 +637,8 @@ python -m fde_lab.observe.evaluate --replay tests/inference/data/qwen2.5-0.5b-q4
 ```
 docs/                    discovery, architecture, synthetic data, auth bridge, tenant isolation,
                          retrieval, PII guard, approval workflow, extraction, ETL, MCP server,
-                         deployment, air-gapped install, local inference, observability, evaluation, labelling
+                         deployment, air-gapped install, local inference, observability, evaluation, labelling,
+                         handoff
 deploy/                  the deployment's configuration, local, CI and air-gapped; no secrets
 src/fde_lab/datagen/     generator, routing rules, access-control oracle
 src/fde_lab/auth/        token verification, role resolution, API, Keycloak realm builder
@@ -617,6 +656,7 @@ src/fde_lab/airgap/      bundle builder, standalone installer, egress guard, eva
 src/fde_lab/inference/   loopback-only model client, questions and checks, triage, evaluation
 src/fde_lab/observe/     telemetry, health per tenant, usage and value, planted-fault evaluation
 src/fde_lab/evaluation/  customer-like cases, labelling tool, judge, evaluation
+src/fde_lab/handoff/     the runbook and its reader, operations page, chaos test
 infra/                   Keycloak and Postgres compose file, the generated realm
 tests/                   determinism, synthetic-data guard, rules, access control
 tests/auth/              token attacks, access matrix, key rotation, real-Keycloak tests
@@ -634,6 +674,7 @@ tests/airgap_ci/         install and deploy in a network namespace with loopback
 tests/inference/         client over loopback, hostile answers, triage, replayed results, live model
 tests/observe/           telemetry, signals at their limits, value, /ops/health, measured results
 tests/evaluation/        case selection, labelling tool, judges of known quality, replayed results
+tests/handoff/           runbook against the source, its commands, the page, eight faults repaired
 ```
 
 ## License

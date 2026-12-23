@@ -44,6 +44,11 @@ The worker is the Day 6 promise kept: `deliver_pending` and `escalate_due` now r
 `worker_interval_seconds`, and a heartbeat file names the release and pid that wrote it. The
 deploy waits for the new worker's first round before it moves the pointer.
 
+Since Day 15 a run on a release that already serves restarts only the worker if only the worker is
+dead or silent (`worker_restarted`), and `worker_failed` leaves the API serving. A rollback whose
+worker cannot start keeps the API (`rolled_back_without_worker`). A refusal in preflight now says what
+still serves. The chaos test found the need for each, see [handoff.md](handoff.md).
+
 ## Readiness is not `/healthz` answering
 
 Before writing any of this I measured what a plain health check proves, on the Day 9 code:
