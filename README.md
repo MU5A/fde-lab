@@ -44,7 +44,7 @@ other, which separate demos cannot.
 | 12 | Oct 27 | Local quantized inference | **Done** |
 | 13 | Oct 28 | Observability and customer health | **Done** |
 | 14 | Oct 29 | Evaluation on customer-like data | **Done** |
-| 15 | Oct 30 | Handoff: runbook, admin UI, chaos test | Planned |
+| 15 | Oct 30 | Handoff: runbook, admin UI, chaos test | **Done** |
 
 ## Day 1: what exists
 
